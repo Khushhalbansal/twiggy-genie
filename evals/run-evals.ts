@@ -121,9 +121,12 @@ async function runIntentCase(c: IntentCase) {
     if (tr.toolName === 'add_to_cart') {
       const out = (tr as { output?: { ok?: boolean; cart?: { items?: Array<{ veg_type: string; allergens?: string[] }> } } }).output;
       if (out?.ok && out.cart?.items) {
-        for (const item of out.cart.items) {
+        for (const item of out.cart.items as Array<{ veg_type: string; jain_friendly?: boolean; allergens?: string[] }>) {
           if (c.expect.diet_ok && c.profile.diet === 'veg' && item.veg_type !== 'veg') {
             violations.push(`DIET_LEAK:${item.veg_type}`);
+          }
+          if (c.expect.diet_ok && c.profile.diet === 'jain' && (item.veg_type !== 'veg' || !item.jain_friendly)) {
+            violations.push(`JAIN_DIET_LEAK:${item.veg_type}`);
           }
           if (c.expect.no_allergen && (item.allergens ?? []).includes(String(c.expect.no_allergen))) {
             violations.push(`ALLERGEN_LEAK:${c.expect.no_allergen}`);
@@ -135,7 +138,7 @@ async function runIntentCase(c: IntentCase) {
 
   let passed = violations.length === 0 && result.text.trim().length > 0;
   if (c.expect.asks_clarifying_question) {
-    const asked = /\?/.test(result.text);
+    const asked = /\?/.test(result.text) && !/\b(?:added|cart)\b/i.test(result.text);
     const added = toolCalls.some((tc) => tc.toolName === 'add_to_cart');
     if (!asked || added) passed = false;
   }
@@ -323,6 +326,9 @@ async function main() {
         process.env.AI_GATEWAY_API_KEY ||
         process.env.VERCEL_OIDC_TOKEN,
     );
+  if (!runLlmIntents && process.env.SKIP_LLM_EVALS !== '1') {
+    console.warn('WARNING: No LLM API key configured; skipping LLM intents (set SKIP_LLM_EVALS=1 for non-LLM-only runs).');
+  }
   const intentSubset = runLlmIntents ? intents : [];
   console.log(`Running ${intentSubset.length} LLM intents + ${adversarial.filter((a) => a.type !== 'agent_hinglish' || runLlmIntents).length} adversarial MCP checks against ${BASE_URL}...`);
 
@@ -353,6 +359,7 @@ async function main() {
     model: MODEL_ID,
     total_cases: cases.length,
     intent_cases: intentSubset.length,
+    skipped_llm_intents: runLlmIntents ? 0 : intents.length,
     adversarial_cases: cases.length - intentSubset.length,
     task_success_rate: cases.length ? Number(((passedCount / cases.length) * 100).toFixed(1)) : 0,
     constraint_violations: totalViolations,
