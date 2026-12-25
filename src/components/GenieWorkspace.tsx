@@ -216,6 +216,7 @@ export function GenieWorkspace() {
   const [listening, setListening] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [placingOrder, setPlacingOrder] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat' }), []);
@@ -446,32 +447,65 @@ export function GenieWorkspace() {
   };
 
   const handlePlaceOrder = async () => {
-    if (!preview) return;
+    if (!preview || placingOrder) return;
     setCheckoutMsg(null);
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        confirmation_id: preview.confirmation_id,
-        high_value_confirmed: highValueAck,
-        over_budget_confirmed: Boolean(cart?.over_budget),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      setCheckoutMsg(data.message || data.error_code || 'Order blocked.');
-      return;
+    setPlacingOrder(true);
+    const snapshotRestaurant = cart?.restaurant?.name ?? 'Restaurant';
+    const snapshotTotal = preview.total;
+    const snapshotItems =
+      cart?.items.map((i) => `• ${i.name} (Qty: ${i.quantity}) – ₹${i.line_total}`).join('\n') ?? '';
+
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          confirmation_id: preview.confirmation_id,
+          high_value_confirmed: highValueAck,
+          over_budget_confirmed: Boolean(cart?.over_budget),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setCheckoutMsg(data.message || data.error_code || 'Order blocked.');
+        return;
+      }
+
+      setPreview(null);
+      setHighValueAck(false);
+      setMobileCartOpen(false);
+      await refreshCart();
+      setLiveOrder({
+        order_id: data.order_id,
+        status: data.status,
+        eta_remaining_minutes: data.eta_minutes,
+        can_cancel: true,
+        restaurant_name: snapshotRestaurant,
+      });
+
+      const confirmText = [
+        `Order placed via checkout!`,
+        `Order ID: ${data.order_id}`,
+        `Restaurant: ${snapshotRestaurant}`,
+        snapshotItems,
+        `Total Amount: ₹${data.total_amount ?? snapshotTotal}`,
+        `Estimated Delivery Time: ${data.eta_minutes} minutes`,
+        `Status: ${data.status}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `order_${data.order_id}`,
+          role: 'assistant',
+          parts: [{ type: 'text', text: confirmText }],
+        },
+      ]);
+    } finally {
+      setPlacingOrder(false);
     }
-    setPreview(null);
-    setHighValueAck(false);
-    await refreshCart();
-    setLiveOrder({
-      order_id: data.order_id,
-      status: data.status,
-      eta_remaining_minutes: data.eta_minutes,
-      can_cancel: true,
-      restaurant_name: cart?.restaurant?.name ?? 'Restaurant',
-    });
   };
 
   const defaultChips = weather?.chips ?? [
@@ -615,9 +649,10 @@ export function GenieWorkspace() {
                               <button
                                 type="button"
                                 onClick={handlePlaceOrder}
-                                className="rounded-lg bg-[#EA580C] px-3 py-1 font-semibold text-white hover:bg-orange-700"
+                                disabled={placingOrder}
+                                className="rounded-lg bg-[#EA580C] px-3 py-1 font-semibold text-white hover:bg-orange-700 disabled:opacity-40"
                               >
-                                Confirm &amp; Place Order
+                                {placingOrder ? 'Placing Order…' : 'Confirm & Place Order'}
                               </button>
                             )}
                           </div>
@@ -831,10 +866,10 @@ export function GenieWorkspace() {
                 <button
                   type="button"
                   onClick={handlePlaceOrder}
-                  disabled={preview.requires_high_value_confirm && !highValueAck}
+                  disabled={placingOrder || (preview.requires_high_value_confirm && !highValueAck)}
                   className="w-full rounded-xl bg-[#EA580C] py-2.5 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:opacity-40"
                 >
-                  Confirm & Place Order (₹{preview.total})
+                  {placingOrder ? 'Placing Order…' : `Confirm & Place Order (₹${preview.total})`}
                 </button>
               </div>
             )}
