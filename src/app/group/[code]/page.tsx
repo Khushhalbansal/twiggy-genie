@@ -17,6 +17,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
+import { GroupPersonalGenie } from '@/components/GroupPersonalGenie';
 
 interface GroupDish {
   id: string;
@@ -71,6 +72,7 @@ export default function GroupOrderPage() {
   const [autoSplit, setAutoSplit] = useState(true);
   const [allowMixedDiet, setAllowMixedDiet] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [centerTab, setCenterTab] = useState<'genie' | 'menu'>('genie');
   const [msg, setMsg] = useState<{ text: string; tone: 'error' | 'ok' } | null>(null);
   const [checkingOut, setCheckingOut] = useState(false);
 
@@ -531,48 +533,81 @@ export default function GroupOrderPage() {
               </div>
             </div>
 
-            {/* Menu Search */}
-            <div className="flex items-center gap-2 rounded-full border-2 border-[#14489B] bg-white px-3 py-1.5">
-              <Search className="h-3.5 w-3.5 text-[#14489B]" />
-              <input
-                value={menuQuery}
-                onChange={(e) => setMenuQuery(e.target.value)}
-                placeholder="Search dishes in this restaurant..."
-                className="w-full bg-transparent text-xs outline-none"
-              />
+            {/* Toggle: Personal Genie Chat (default) vs Browse Menu */}
+            <div className="grid grid-cols-2 gap-1.5 rounded-full border-2 border-[#14489B] bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setCenterTab('genie')}
+                className={`rounded-full py-1 font-zine text-xs tracking-wide transition ${
+                  centerTab === 'genie' ? 'bg-[#FDB813] text-[#14489B]' : 'text-[#14489B]/70 hover:bg-[#FAF5EA]'
+                }`}
+              >
+                MY GENIE CHAT ✨
+              </button>
+              <button
+                type="button"
+                onClick={() => setCenterTab('menu')}
+                className={`rounded-full py-1 font-zine text-xs tracking-wide transition ${
+                  centerTab === 'menu' ? 'bg-[#14489B] text-[#FDB813]' : 'text-[#14489B]/70 hover:bg-[#FAF5EA]'
+                }`}
+              >
+                BROWSE MENU
+              </button>
             </div>
 
-            {/* Menu List */}
-            <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">
-              {filteredMenu.slice(0, 20).map((d) => (
-                <div
-                  key={d.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#14489B]/40 bg-white px-3 py-2 text-xs transition hover:border-[#14489B] hover:shadow-[2px_2px_0_#14489B]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          d.veg_type === 'veg' ? 'bg-emerald-600' : d.veg_type === 'egg' ? 'bg-amber-500' : 'bg-red-600'
-                        }`}
-                      />
-                      <p className="truncate font-bold text-[#16243D]">{d.name}</p>
-                    </div>
-                    <p className="font-mono text-[10px] text-[#14489B]/70">
-                      {d.veg_type} · spice {d.spice_level}/5
-                      {d.allergens.length ? ` · allergens: ${d.allergens.join(', ')}` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAddItem(d.id)}
-                    className="zine-btn-blue shrink-0 rounded-full px-3 py-1 font-mono text-[11px] font-bold"
-                  >
-                    + ₹{d.price}
-                  </button>
+            {centerTab === 'genie' ? (
+              <GroupPersonalGenie
+                code={code}
+                memberName={memberName}
+                memberAllergens={memberAllergens}
+                onBasketUpdated={loadGroup}
+              />
+            ) : (
+              <>
+                {/* Menu Search */}
+                <div className="flex items-center gap-2 rounded-full border-2 border-[#14489B] bg-white px-3 py-1.5">
+                  <Search className="h-3.5 w-3.5 text-[#14489B]" />
+                  <input
+                    value={menuQuery}
+                    onChange={(e) => setMenuQuery(e.target.value)}
+                    placeholder="Search dishes in this restaurant..."
+                    className="w-full bg-transparent text-xs outline-none"
+                  />
                 </div>
-              ))}
-            </div>
+
+                {/* Menu List */}
+                <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
+                  {filteredMenu.slice(0, 20).map((d) => (
+                    <div
+                      key={d.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#14489B]/40 bg-white px-3 py-2 text-xs transition hover:border-[#14489B] hover:shadow-[2px_2px_0_#14489B]"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              d.veg_type === 'veg' ? 'bg-emerald-600' : d.veg_type === 'egg' ? 'bg-amber-500' : 'bg-red-600'
+                            }`}
+                          />
+                          <p className="truncate font-bold text-[#16243D]">{d.name}</p>
+                        </div>
+                        <p className="font-mono text-[10px] text-[#14489B]/70">
+                          {d.veg_type} · spice {d.spice_level}/5
+                          {d.allergens.length ? ` · allergens: ${d.allergens.join(', ')}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAddItem(d.id)}
+                        className="zine-btn-blue shrink-0 rounded-full px-3 py-1 font-mono text-[11px] font-bold"
+                      >
+                        + ₹{d.price}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </div>
 

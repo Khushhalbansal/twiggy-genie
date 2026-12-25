@@ -28,9 +28,24 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
   const [profile, setProfile] = useState<ProfileChip | null>(null);
   const [cartCount, setCartCount] = useState(0);
   const [showPrefTip, setShowPrefTip] = useState(false);
+  const [activeGroupCode, setActiveGroupCode] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    const syncActiveGroup = () => {
+      try {
+        const urlGroup = new URLSearchParams(window.location.search).get('group');
+        if (urlGroup) {
+          sessionStorage.setItem('twiggy_active_group', urlGroup);
+          setActiveGroupCode(urlGroup);
+        } else {
+          setActiveGroupCode(sessionStorage.getItem('twiggy_active_group'));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+    syncActiveGroup();
     const loadProfile = () => {
       fetch('/api/profile')
         .then((r) => (r.ok ? r.json() : null))
@@ -149,6 +164,14 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          {activeGroupCode && !pathname.startsWith('/group/') && (
+            <Link
+              href={`/group/${activeGroupCode}`}
+              className="zine-btn-yellow font-zine inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs tracking-wide"
+            >
+              ← RETURN TO GROUP
+            </Link>
+          )}
           <button
             type="button"
             onClick={handleTryChat}
