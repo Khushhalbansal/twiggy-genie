@@ -1,0 +1,119 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getSupabaseAdmin } from '@/lib/db/client';
+import { resolveAuthContext } from '@/lib/auth/resolve';
+import { addToCart, clearCart } from '@/lib/commerce/service';
+import { normalizeAllergens } from '@/lib/policy/normalize';
+
+export const runtime = 'nodejs';
+
+const AddGroupItemBody = z.object({
+  member_name: z.string().min(1).max(40),
+  member_allergens: z.array(z.string()).optional().default([]),
+  dish_id: z.string().min(1),
+  quantity: z.number().int().min(1).max(20).default(1),
+});
+
+export async function GET(_req: Request, context: { params: Promise<{ code: string }> }) {
+  const { code } = await context.params;
+  const db = getSupabaseAdmin();
+
+  const { data: group } = await db
+    .from('group_orders')
+    .select('*, restaurants(id, name, city, cuisine, is_open)')
+    .eq('code', code)
+    .maybeSingle();
+
+  if (!group) return NextResponse.json({ error: 'Group order not found' }, { status: 404 });
+
+  const { data: items } = await db
+    .from('group_order_items')
+    .select('id, member_name, member_allergens, dish_id, quantity, dishes(id, name, price, veg_type, allergens, spice_level)')
+    .eq('group_code', code)
+    .order('created_at', { ascending: true });
+
+  const { data: menuDishes } = group.restaurant_id
+    ? await db.from('dishes').select('*').eq('restaurant_id', group.restaurant_id).order('rating', { ascending: false })
+    : { data: [] };
+
+  const unionAllergens = [...new Set((items ?? []).flatMap((i) => i.member_allergens ?? []))].sort();
+  const total = (items ?? []).reduce((sum, i) => {
+    const price = (i.dishes as unknown as { price: number } | null)?.price ?? 0;
+    return sum + price * i.quantity;
+  }, 0);
+
+  return NextResponse.json({ group, items: items ?? [], menu: menuDishes ?? [], union_allergens: unionAllergens, total });
+}
+
+export async function POST(req: Request, context: { params: Promise<{ code: string }> }) {
+  const { code } = await context.params;
+  const db = getSupabaseAdmin();
+  const body = await req.json().catch(() => ({}));
+
+  // Host action: merge group items into host cart for snapshot-locked checkout
+  if (body.action === 'checkout_into_cart') {
+    const profile = await resolveAuthContext(req);
+    if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const { data: group } = await db.from('group_orders').select('*').eq('code', code).maybeSingle();
+    if (!group || group.host_user_id !== profile.id) {
+      return NextResponse.json({ error: 'Only the group host can import into checkout cart.' }, { status: 403 });
+    }
+
+    const { data: items } = await db.from('group_order_items').select('*').eq('group_code', code);
+    if (!items?.length) return NextResponse.json({ error: 'Group order has no items' }, { status: 400 });
+
+    await clearCart(profile);
+    const blocked: string[] = [];
+    for (const item of items) {
+      const res = await addToCart(profile, { dish_id: item.dish_id, quantity: item.quantity, mode: 'add' }, 'group');
+      if (!res.ok) blocked.push(res.blocked_reason ?? item.dish_id);
+    }
+
+    return NextResponse.json({ ok: true, blocked_items: blocked });
+  }
+
+  const parsed = AddGroupItemBody.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid item', details: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const { data: group } = await db
+    .from('group_orders')
+    .select('*, restaurants(is_open)')
+    .eq('code', code)
+    .maybeSingle();
+
+  if (!group || group.status !== 'OPEN') {
+    return NextResponse.json({ error: 'Group order is closed or missing.' }, { status: 404 });
+  }
+
+  const { data: dish } = await db.from('dishes').select('*').eq('id', parsed.data.dish_id).maybeSingle();
+  if (!dish || dish.restaurant_id !== group.restaurant_id) {
+    return NextResponse.json({ error: 'Dish does not belong to this group restaurant.' }, { status: 400 });
+  }
+
+  const memberAllergens = normalizeAllergens(parsed.data.member_allergens);
+  const conflict = (dish.allergens ?? []).filter((a: string) => memberAllergens.includes(a));
+  if (conflict.length > 0) {
+    return NextResponse.json(
+      { error: `Blocked: ${dish.name} contains your declared allergen(s): ${conflict.join(', ')}` },
+      { status: 400 },
+    );
+  }
+
+  const { data: inserted, error } = await db
+    .from('group_order_items')
+    .insert({
+      group_code: code,
+      member_name: parsed.data.member_name.trim(),
+      member_allergens: memberAllergens,
+      dish_id: dish.id,
+      quantity: parsed.data.quantity,
+    })
+    .select('*')
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ ok: true, item: inserted }, { status: 201 });
+}

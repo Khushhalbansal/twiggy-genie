@@ -1,0 +1,46 @@
+import { convertToModelMessages, gateway, stepCountIs, streamText } from 'ai';
+import { resolveAuthContext } from '@/lib/auth/resolve';
+import { getPreferenceMemorySummary } from '@/lib/commerce/service';
+import { buildAgentTools } from '@/lib/mcp/tools';
+import { buildGenieSystemPrompt } from '@/lib/agent/prompt';
+import { getTimeAndWeatherSuggestion } from '@/lib/weather';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+export async function POST(req: Request) {
+  const profile = await resolveAuthContext(req);
+  if (!profile) {
+    return new Response('Unauthorized. Start a demo session or sign in.', { status: 401 });
+  }
+
+  const body = await req.json();
+  const messages = body.messages ?? [];
+
+  const [pastOrdersSummary, weather] = await Promise.all([
+    getPreferenceMemorySummary(profile.id),
+    getTimeAndWeatherSuggestion({ city: profile.city, lat: profile.lat, lng: profile.lng }).catch(() => null),
+  ]);
+
+  const weatherSummary = weather
+    ? `${weather.timeSlot.replace('_', ' ')} in ${weather.city}, ${weather.weatherLabel}${weather.tempC !== null ? ` (${weather.tempC}°C)` : ''}`
+    : undefined;
+
+  const modelId = process.env.GENIE_MODEL || 'google/gemini-2.5-flash';
+  const fallbackModel = process.env.GENIE_FALLBACK_MODEL || 'groq/llama-3.3-70b-versatile';
+
+  const result = streamText({
+    model: gateway(modelId),
+    system: buildGenieSystemPrompt({ profile, pastOrdersSummary, weatherSummary }),
+    messages: await convertToModelMessages(messages),
+    tools: buildAgentTools(profile),
+    stopWhen: stepCountIs(8),
+    providerOptions: {
+      gateway: {
+        models: [fallbackModel],
+      },
+    },
+  });
+
+  return result.toUIMessageStreamResponse();
+}
