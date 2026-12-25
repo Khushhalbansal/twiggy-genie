@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { SignInButton, SignedIn, SignedOut, UserButton } from '@clerk/nextjs';
+import { Show, SignInButton, UserButton } from '@clerk/nextjs';
 import { ShieldCheck, Sparkles } from 'lucide-react';
 
 interface ProfileChip {
@@ -96,10 +96,10 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
 
           {clerkEnabled ? (
             <>
-              <SignedIn>
+              <Show when="signed-in">
                 <UserButton />
-              </SignedIn>
-              <SignedOut>
+              </Show>
+              <Show when="signed-out">
                 <SignInButton mode="modal">
                   <button
                     type="button"
@@ -108,7 +108,7 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
                     Sign in
                   </button>
                 </SignInButton>
-              </SignedOut>
+              </Show>
             </>
           ) : (
             <Link

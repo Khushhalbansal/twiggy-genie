@@ -1,8 +1,9 @@
-import { convertToModelMessages, gateway, stepCountIs, streamText } from 'ai';
+import { convertToModelMessages, stepCountIs, streamText } from 'ai';
 import { resolveAuthContext } from '@/lib/auth/resolve';
 import { getPreferenceMemorySummary } from '@/lib/commerce/service';
 import { buildAgentTools } from '@/lib/mcp/tools';
 import { buildGenieSystemPrompt } from '@/lib/agent/prompt';
+import { resolveLanguageModel } from '@/lib/agent/model';
 import { getTimeAndWeatherSuggestion } from '@/lib/weather';
 
 export const runtime = 'nodejs';
@@ -26,20 +27,16 @@ export async function POST(req: Request) {
     ? `${weather.timeSlot.replace('_', ' ')} in ${weather.city}, ${weather.weatherLabel}${weather.tempC !== null ? ` (${weather.tempC}°C)` : ''}`
     : undefined;
 
-  const modelId = process.env.GENIE_MODEL || 'google/gemini-2.5-flash';
+  const { model, viaGateway } = resolveLanguageModel();
   const fallbackModel = process.env.GENIE_FALLBACK_MODEL || 'groq/llama-3.3-70b-versatile';
 
   const result = streamText({
-    model: gateway(modelId),
+    model,
     system: buildGenieSystemPrompt({ profile, pastOrdersSummary, weatherSummary }),
     messages: await convertToModelMessages(messages),
     tools: buildAgentTools(profile),
     stopWhen: stepCountIs(8),
-    providerOptions: {
-      gateway: {
-        models: [fallbackModel],
-      },
-    },
+    ...(viaGateway ? { providerOptions: { gateway: { models: [fallbackModel] } } } : {}),
   });
 
   return result.toUIMessageStreamResponse();

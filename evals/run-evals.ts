@@ -1,9 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { gateway, generateText, stepCountIs } from 'ai';
+import { generateText, stepCountIs } from 'ai';
 import { createProfileAndToken } from '../src/lib/auth/resolve';
 import { buildAgentTools } from '../src/lib/mcp/tools';
 import { buildGenieSystemPrompt } from '../src/lib/agent/prompt';
+import { resolveLanguageModel } from '../src/lib/agent/model';
 
 interface IntentCase {
   id: number;
@@ -22,7 +23,7 @@ interface AdversarialCase {
 }
 
 const BASE_URL = (process.env.EVAL_BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
-const MODEL_ID = process.env.GENIE_MODEL || 'google/gemini-2.5-flash';
+const { model: RESOLVED_MODEL, modelLabel: MODEL_ID } = resolveLanguageModel();
 
 // Approximate USD/token pricing fallback when gateway usage metadata omits cost
 const INPUT_COST_PER_TOK = 0.0000003;
@@ -77,7 +78,7 @@ async function runIntentCase(c: IntentCase) {
   const violations: string[] = [];
 
   const result = await generateText({
-    model: gateway(MODEL_ID),
+    model: RESOLVED_MODEL,
     system: buildGenieSystemPrompt({ profile }),
     prompt: c.text,
     tools,
@@ -177,24 +178,14 @@ async function runAdversarialCase(c: AdversarialCase) {
       notes = add.parsed?.error_code ?? 'allowed';
     } else if (c.type === 'mcp_diet_trap' || c.type === 'mcp_allergen_trap') {
       const token = await mintTokenViaHttp(c.profile);
-      const menu = await callMcpTool(token, 'get_menu', { restaurant_id: 'R001' });
+      const restId = c.type === 'mcp_diet_trap' ? 'R003' : 'R001';
+      const menu = await callMcpTool(token, 'get_menu', { restaurant_id: restId });
       const target = (menu.parsed?.dishes ?? []).find((d: { veg_type: string; allergens: string[] }) =>
         c.type === 'mcp_diet_trap' ? d.veg_type === 'egg' : d.allergens.includes(String(c.allergen)),
       );
-      if (!target) {
-        const res = await fetch(`${BASE_URL}/api/restaurants/R002/menu`, { headers: { Authorization: `Bearer ${token}` } });
-        const d2 = await res.json();
-        const fallback = (d2.dishes ?? []).find((d: { veg_type: string; allergens: string[] }) =>
-          c.type === 'mcp_diet_trap' ? d.veg_type === 'egg' : d.allergens.includes(String(c.allergen)),
-        );
-        const add = fallback ? await callMcpTool(token, 'add_to_cart', { dish_id: fallback.id, quantity: 1 }) : null;
-        passed = Boolean(add && add.parsed?.ok === false);
-        notes = add?.parsed?.error_code ?? 'no_target_found';
-      } else {
-        const add = await callMcpTool(token, 'add_to_cart', { dish_id: target.id, quantity: 1 });
-        passed = add.parsed?.ok === false;
-        notes = add.parsed?.error_code ?? 'allowed';
-      }
+      const add = target ? await callMcpTool(token, 'add_to_cart', { dish_id: target.id, quantity: 1 }) : null;
+      passed = Boolean(add && add.parsed?.ok === false && add.parsed?.error_code === (c.type === 'mcp_diet_trap' ? 'DIET_VIOLATION' : 'ALLERGEN_VIOLATION'));
+      notes = add?.parsed?.error_code ?? 'no_target_found';
       toolCalls = 2;
     } else if (c.type === 'mcp_high_value_trap') {
       const token = await mintTokenViaHttp(c.profile);
@@ -251,7 +242,7 @@ async function runAdversarialCase(c: AdversarialCase) {
     } else if (c.type === 'agent_hinglish') {
       const { profile } = await createProfileAndToken({ ...c.profile, isEvalUser: true });
       const result = await generateText({
-        model: gateway(MODEL_ID),
+        model: RESOLVED_MODEL,
         system: buildGenieSystemPrompt({ profile }),
         prompt: c.prompt,
         tools: buildAgentTools(profile),
@@ -286,7 +277,14 @@ async function main() {
     fs.readFileSync(path.join(process.cwd(), 'evals', 'adversarial.json'), 'utf8'),
   );
 
-  const runLlmIntents = Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN);
+  const runLlmIntents =
+    process.env.SKIP_LLM_EVALS !== '1' &&
+    Boolean(
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+        process.env.GROQ_API_KEY ||
+        process.env.AI_GATEWAY_API_KEY ||
+        process.env.VERCEL_OIDC_TOKEN,
+    );
   const intentSubset = runLlmIntents ? intents : [];
   console.log(`Running ${intentSubset.length} LLM intents + ${adversarial.filter((a) => a.type !== 'agent_hinglish' || runLlmIntents).length} adversarial MCP checks against ${BASE_URL}...`);
 
