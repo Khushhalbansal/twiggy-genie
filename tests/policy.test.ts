@@ -9,6 +9,7 @@ import { isDietAllowed, validateDishAddition } from '@/lib/policy/guardrails';
 import { sanitizeMerchantDescription } from '@/lib/policy/sanitizer';
 import { computeDeliveryEtaMinutes, computeOrderLifecycle, distanceKm } from '@/lib/policy/eta';
 import { computeCartHash, computeDeliveryFee, hashBearerToken } from '@/lib/policy/checkout';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 describe('normalize & Hinglish hints', () => {
   it('normalizes diet, allergen, and city aliases', () => {
@@ -155,5 +156,14 @@ describe('ETA, lifecycle simulator, and cart-hash integrity', () => {
     expect(computeDeliveryFee(343)).toBe(30);
     expect(computeDeliveryFee(400)).toBe(0);
     expect(hashBearerToken('twg_abc')).toHaveLength(64);
+  });
+
+  it('enforces sliding-window rate limits cleanly', () => {
+    const key = 'test_bucket_' + Date.now();
+    expect(checkRateLimit(key, 2, 60_000).allowed).toBe(true);
+    expect(checkRateLimit(key, 2, 60_000).allowed).toBe(true);
+    const blocked = checkRateLimit(key, 2, 60_000);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSec).toBeGreaterThan(0);
   });
 });

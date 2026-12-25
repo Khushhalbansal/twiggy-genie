@@ -80,13 +80,20 @@ interface ToolPartLike {
 }
 
 function renderInlineMarkdown(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
   return parts.map((segment, i) => {
     if (segment.startsWith('**') && segment.endsWith('**')) {
       return (
         <strong key={i} className="font-semibold">
           {segment.slice(2, -2)}
         </strong>
+      );
+    }
+    if (segment.startsWith('*') && segment.endsWith('*') && segment.length > 2) {
+      return (
+        <em key={i} className="italic">
+          {segment.slice(1, -1)}
+        </em>
       );
     }
     if (segment.startsWith('`') && segment.endsWith('`')) {
@@ -392,7 +399,7 @@ export function GenieWorkspace() {
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 py-3 sm:px-4 sm:py-4 lg:grid-cols-12">
       {/* Left 62% (7/8 cols) — Genie Chat + Tool Trace */}
-      <section className="flex h-[calc(100dvh-6.2rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-sm sm:h-[calc(100dvh-5.5rem)] lg:col-span-7 xl:col-span-8">
+      <section className="flex h-[calc(100dvh-7.9rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-sm sm:h-[calc(100dvh-6.8rem)] lg:h-[calc(100dvh-5.2rem)] lg:col-span-7 xl:col-span-8">
         <div className="flex items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-50/70 px-3 py-2 sm:px-4 sm:py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C]" />

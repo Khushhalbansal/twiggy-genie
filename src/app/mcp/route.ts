@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { resolveAuthContext } from '@/lib/auth/resolve';
 import { createTwiggyMcpServer } from '@/lib/mcp/server';
+import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,9 @@ async function handleMcp(req: Request): Promise<Response> {
     );
   }
 
+  const rl = checkRateLimit(`mcp:${profile.id}:${getClientIp(req)}`, 300, 60_000);
+  if (!rl.allowed) return rateLimitJsonResponse(rl.retryAfterSec);
+
   const server = createTwiggyMcpServer(profile);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -30,6 +34,15 @@ async function handleMcp(req: Request): Promise<Response> {
   await server.connect(transport);
   try {
     return await transport.handleRequest(req);
+  } catch (err) {
+    return Response.json(
+      {
+        jsonrpc: '2.0',
+        error: { code: -32603, message: err instanceof Error ? err.message : 'Internal MCP error' },
+        id: null,
+      },
+      { status: 500 },
+    );
   } finally {
     await server.close().catch(() => undefined);
   }

@@ -5,6 +5,7 @@ import { buildAgentTools } from '@/lib/mcp/tools';
 import { buildGenieSystemPrompt } from '@/lib/agent/prompt';
 import { resolveLanguageModel } from '@/lib/agent/model';
 import { getTimeAndWeatherSuggestion } from '@/lib/weather';
+import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -13,6 +14,11 @@ export async function POST(req: Request) {
   const profile = await resolveAuthContext(req);
   if (!profile) {
     return new Response('Unauthorized. Start a demo session or sign in.', { status: 401 });
+  }
+
+  const rl = checkRateLimit(`chat:${profile.id}:${getClientIp(req)}`, 25, 60_000);
+  if (!rl.allowed) {
+    return rateLimitJsonResponse(rl.retryAfterSec, 'Rate limit exceeded on Genie Chat. Please wait a few seconds.');
   }
 
   const body = await req.json();

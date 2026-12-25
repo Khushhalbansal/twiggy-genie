@@ -250,15 +250,18 @@ export async function getMenu(
 ) {
   const started = Date.now();
   const db = getSupabaseAdmin();
+  const restId = /^r\d+$/i.test(input.restaurant_id.trim())
+    ? input.restaurant_id.trim().toUpperCase()
+    : input.restaurant_id.trim();
 
   const { data: rest, error: rErr } = await db
     .from('restaurants')
     .select('*')
-    .eq('id', input.restaurant_id)
+    .eq('id', restId)
     .maybeSingle();
 
   if (rErr) throw rErr;
-  if (!rest) return { found: false, error: `Restaurant ${input.restaurant_id} not found.` };
+  if (!rest) return { found: false, error: `Restaurant ${restId} not found.` };
 
   const restaurant = rest as DbRestaurant;
   const sanitized = sanitizeMerchantDescription(restaurant.description);
@@ -422,8 +425,12 @@ export async function addToCart(
   const mode = input.mode ?? 'add';
   const reqQty = input.quantity ?? 1;
 
+  const dishId = /^d\d+$/i.test(input.dish_id.trim())
+    ? input.dish_id.trim().toUpperCase()
+    : input.dish_id.trim();
+
   if (mode === 'remove' || (mode === 'set' && reqQty === 0)) {
-    await db.from('cart_items').delete().eq('user_id', profile.id).eq('dish_id', input.dish_id);
+    await db.from('cart_items').delete().eq('user_id', profile.id).eq('dish_id', dishId);
     const { count } = await db
       .from('cart_items')
       .select('id', { count: 'exact', head: true })
@@ -434,9 +441,25 @@ export async function addToCart(
     return { ok: true, cart: await viewCart(profile) };
   }
 
-  const { data: dishData } = await db.from('dishes').select('*').eq('id', input.dish_id).maybeSingle();
+  const { data: dishData } = await db.from('dishes').select('*').eq('id', dishId).maybeSingle();
   if (!dishData) {
-    return { ok: false, error_code: 'DISH_NOT_FOUND', message: `Dish ${input.dish_id} does not exist.` };
+    const fallback = await searchRestaurants(profile, { limit: 2 }, channel);
+    const suggestedDishes = (fallback.restaurants ?? []).flatMap((r) => r.matching_dishes.slice(0, 2)).slice(0, 3);
+    await logAudit({
+      userId: profile.id,
+      channel,
+      toolName: 'add_to_cart',
+      outcome: 'NOT_FOUND',
+      guardrailCode: 'DISH_NOT_FOUND',
+      latencyMs: Date.now() - started,
+      meta: { dish_id: dishId },
+    });
+    return {
+      ok: false,
+      error_code: 'DISH_NOT_FOUND',
+      message: `Dish ${dishId} does not exist.`,
+      suggested_dishes: suggestedDishes,
+    };
   }
   const dish = dishData as DbDish;
 

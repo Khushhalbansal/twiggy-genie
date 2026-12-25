@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createProfileAndToken } from '@/lib/auth/resolve';
+import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -13,6 +14,10 @@ const EvalTokenBody = z.object({
 });
 
 export async function POST(req: Request) {
+  // Generous 120 req/min limit so automated single-IP eval suites never trip throttling
+  const rl = checkRateLimit(`eval_token:${getClientIp(req)}`, 120, 60_000);
+  if (!rl.allowed) return rateLimitJsonResponse(rl.retryAfterSec);
+
   try {
     const json = await req.json().catch(() => ({}));
     const parsed = EvalTokenBody.safeParse(json);

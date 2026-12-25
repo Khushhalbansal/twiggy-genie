@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server';
 import { createProfileAndToken } from '@/lib/auth/resolve';
+import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
 /** Creates an isolated guest profile + HTTP-only session cookie so incognito evaluators can test immediately. */
 export async function POST(req: Request) {
+  const rl = checkRateLimit(`demo:${getClientIp(req)}`, 15, 60_000);
+  if (!rl.allowed) return rateLimitJsonResponse(rl.retryAfterSec);
+
   try {
     const body = await req.json().catch(() => ({}));
     const { token, profile } = await createProfileAndToken({

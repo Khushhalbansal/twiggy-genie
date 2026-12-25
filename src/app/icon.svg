@@ -1,4 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#EA580C"/>
-  <path d="M16 6l2.4 6.6L25 15l-6.6 2.4L16 24l-2.4-6.6L7 15l6.6-2.4L16 6z" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="tg-grad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#tg-grad)"/>
+  <!-- Genie spark rising above cloche -->
+  <path d="M32 10l2.2 5.8L40 18l-5.8 2.2L32 26l-2.2-5.8L24 18l5.8-2.2L32 10z" fill="#FEF3C7"/>
+  <!-- Food cloche / lamp dome -->
+  <path d="M16 41c0-8.8 7.2-16 16-16s16 7.2 16 16H16z" fill="#FFFFFF"/>
+  <!-- Base tray / spout curve -->
+  <path d="M12 45h40a2.5 2.5 0 0 1 0 5H12a2.5 2.5 0 0 1 0-5z" fill="#FFFFFF" opacity="0.95"/>
+  <!-- Emerald verified-safe shield dot -->
+  <circle cx="50" cy="14" r="6" fill="#10B981" stroke="#FFFFFF" stroke-width="2"/>
 </svg>

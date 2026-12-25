@@ -12,26 +12,38 @@ const CartPostBody = z.object({
 });
 
 export async function GET(req: Request) {
-  const profile = await resolveAuthContext(req);
-  if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  return NextResponse.json(await viewCart(profile));
+  try {
+    const profile = await resolveAuthContext(req);
+    if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(await viewCart(profile));
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Failed to load cart' }, { status: 500 });
+  }
 }
 
 export async function POST(req: Request) {
-  const profile = await resolveAuthContext(req);
-  if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const profile = await resolveAuthContext(req);
+    if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const parsed = CartPostBody.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid cart payload', details: parsed.error.flatten() }, { status: 400 });
+    const parsed = CartPostBody.safeParse(await req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid cart payload', details: parsed.error.flatten() }, { status: 400 });
+    }
+
+    const res = await addToCart(profile, parsed.data, 'rest');
+    return NextResponse.json(res, { status: res.ok ? 200 : 400 });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Cart update failed' }, { status: 500 });
   }
-
-  const res = await addToCart(profile, parsed.data, 'rest');
-  return NextResponse.json(res, { status: res.ok ? 200 : 400 });
 }
 
 export async function DELETE(req: Request) {
-  const profile = await resolveAuthContext(req);
-  if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  return NextResponse.json({ ok: true, cart: await clearCart(profile) });
+  try {
+    const profile = await resolveAuthContext(req);
+    if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ ok: true, cart: await clearCart(profile) });
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Clear cart failed' }, { status: 500 });
+  }
 }
