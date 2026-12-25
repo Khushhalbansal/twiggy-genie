@@ -23,6 +23,37 @@
 
 ---
 
+## 📸 Live App Screenshots
+
+### Desktop Home — *Speak to Eat.* Zine UI
+<p align="center">
+  <img src="docs/screenshots/home-desktop.png" width="100%" alt="Twiggy Genie Desktop Home — SPEAK TO EAT zine UI with taped receipt ticket, phone chat mockup, and 6 Nano Banana illustrations" />
+</p>
+
+### Collaborative Group Order Hub (Personal AI Genie per Member)
+<p align="center">
+  <img src="docs/screenshots/group-hub.png" width="100%" alt="Twiggy Genie Group Order Hub with Personal Genie chat, Green Ready signal, and Shared Group Basket" />
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <b>Mobile Home (390×844)</b><br/><br/>
+      <img src="docs/screenshots/home-mobile.png" width="220" alt="Twiggy Genie Mobile View" />
+    </td>
+    <td align="center" width="33%">
+      <b>Profile, 10 Avatars &amp; MCP</b><br/><br/>
+      <img src="docs/screenshots/profile.png" width="320" alt="Profile & MCP Config Page" />
+    </td>
+    <td align="center" width="33%">
+      <b>Zine Sign In &amp; Google Auth</b><br/><br/>
+      <img src="docs/screenshots/login.png" width="320" alt="Twiggy Genie Login Page" />
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 🌐 Live Deployment & Quick Evaluator Access
 
 | Resource | Link / Command |
