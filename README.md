@@ -1,22 +1,46 @@
-# Twiggy Genie — AI Food Ordering Platform over MCP
+<div align="center">
 
-> **India AI Open · Round 2 · AI Engineer (Build)**  
-> Three integrated systems built on one shared deterministic guardrail layer: **Twiggy Commerce Backend**, **Remote Streamable HTTP MCP Server (`/mcp`)**, and **Genie Web Ordering Agent**.
+<img src="public/images/stickers/ramen.jpg" width="90" alt="Twiggy Genie Ramen" />
+<img src="public/images/stickers/tacos.jpg" width="90" alt="Twiggy Genie Tacos" />
+<img src="public/images/stickers/boba.jpg" width="80" alt="Twiggy Genie Boba" />
+<img src="public/images/stickers/burger.jpg" width="90" alt="Twiggy Genie Burger" />
+<img src="public/images/stickers/pizza.jpg" width="90" alt="Twiggy Genie Pizza" />
+<img src="public/images/stickers/dumplings.jpg" width="90" alt="Twiggy Genie Dumplings" />
 
-## Live Deployment & Test Token
+# 🍜 Twiggy Genie AI — *Speak to Eat.*
 
-- **Live App:** [https://twiggy-genie-one-eosin.vercel.app](https://twiggy-genie-one-eosin.vercel.app)
-- **GitHub Repository:** [https://github.com/Khushhalbansal/twiggy-genie](https://github.com/Khushhalbansal/twiggy-genie)
-- **MCP Endpoint (Streamable HTTP):** `https://twiggy-genie-one-eosin.vercel.app/mcp`
-- **Mint an Isolated Eval Bearer Token:**
-  ```bash
-  curl -X POST https://twiggy-genie-one-eosin.vercel.app/api/eval/token \
-    -H "Content-Type: application/json" \
-    -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-  ```
-  Returns `{"token":"twg_..."}` usable as `Authorization: Bearer <token>` on `/mcp` and all `/api/*` endpoints.
+**The safety-hardened AI food-ordering assistant, collaborative Group Ordering Hub, and remote Streamable HTTP MCP Server (`/mcp`).**
 
-### Connect Cursor / Claude Desktop / MCP Inspector
+[![Live Demo](https://img.shields.io/badge/LIVE_DEMO-twiggy--genie.vercel.app-FDB813?style=for-the-badge&logo=vercel&logoColor=14489B)](https://twiggy-genie-one-eosin.vercel.app)
+[![MCP Server](https://img.shields.io/badge/MCP-Streamable_HTTP-14489B?style=for-the-badge&logo=openai&logoColor=white)](https://twiggy-genie-one-eosin.vercel.app/mcp)
+[![Tests](https://img.shields.io/badge/Vitest-15%2F15_Passing-059669?style=for-the-badge)](./tests)
+[![CI](https://img.shields.io/badge/GitHub_Actions-CI_Ready-14489B?style=for-the-badge&logo=githubactions&logoColor=white)](./.github/workflows/ci.yml)
+
+**India AI Open · Round 2 · AI Engineer (Build)**  
+*Three integrated systems built on one shared deterministic guardrail layer: **Twiggy Commerce Backend**, **Remote `/mcp` Server**, and **Genie Web & Group Ordering Agent**.*
+
+</div>
+
+---
+
+## 🌐 Live Deployment & Quick Evaluator Access
+
+| Resource | Link / Command |
+| :--- | :--- |
+| **Live Web App** | **[https://twiggy-genie-one-eosin.vercel.app](https://twiggy-genie-one-eosin.vercel.app)** |
+| **GitHub Repository** | **[https://github.com/Khushhalbansal/twiggy-genie](https://github.com/Khushhalbansal/twiggy-genie)** |
+| **Remote MCP Endpoint** | `https://twiggy-genie-one-eosin.vercel.app/mcp` |
+| **Instant Guest Session** | Open `/` — auto-provisions an isolated guest session with zero signup friction |
+| **Full Auth (`/login`)** | Email/Password (**min 6 chars, instant signup — no email verification**) or **Google OAuth** |
+
+### Mint an Isolated Eval Bearer Token (for `/mcp` & `/api/*`)
+```bash
+curl -X POST https://twiggy-genie-one-eosin.vercel.app/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+### Connect Claude Desktop / Cursor / MCP Inspector
 ```json
 {
   "mcpServers": {
@@ -29,40 +53,132 @@
   }
 }
 ```
-> You can also generate a ready-to-copy config snippet directly in the app under **`Profile & MCP`**.
+> Ready-to-copy MCP JSON config and token minting are also available right inside **`Profile & MCP`**.
 
-### Test Logins
-- **Instant Incognito Demo Session:** Opening `/` automatically provisions an isolated guest profile cookie (`POST /api/auth/demo`) so evaluators can chat, test guardrails, and place orders immediately with zero login friction.
-- **Clerk Auth Sign-Up / Sign-In:** Click **Sign in** in the header to test full Clerk user authentication mapped into `profiles`.
+---
 
-## Implemented Feature Status
-- **M1 Auth & Profile:** Clerk auth (UI) + isolated `POST /api/eval/token` + demo guest session; diet (`veg`, `jain`, `eggetarian`, `nonveg`), 7 allergens, city, address, default budget.
-- **M2 Commerce API:** Seeded exact `R001..R120` (120 restaurants) & `D0001..D3000` (3,000 dishes); Haversine + prep ETA; closed-restaurant enforcement; deterministic lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`).
-- **M3 Streamable HTTP MCP (`/mcp`):** Official `@modelcontextprotocol/sdk` (`WebStandardStreamableHTTPServerTransport`), Zod schemas, all 8 tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`), snapshot-locked `confirmation_id`.
-- **M4 Genie Agent:** Vercel AI SDK v7 streaming chat (`google/gemini-3.5-flash-lite`), inline collapsible tool-call trace (`G1`), live cart panel, multi-turn edits (`mode="set"`), clarifying questions on ambiguity, preference memory (`G2`), SSE order updates (`G3`).
-- **M5 Code-Enforced Guardrails:** Allergen & alias normalization, `egg` blocked for `veg`, `jain_friendly` enforced, closed restaurants blocked, `> ₹2,000` second confirmation in atomic Postgres RPC (`place_order_atomic`), SHA-256 `cart_hash` tamper protection, prompt-injection quarantine on all 8 injected descriptions (`R007, R023, R041, R058, R077, R096, R111, R118`).
-- **M6 Evals:** `npm run eval` runs all **40 `intents.json`** + **15 adversarial hidden-test mirrors** (results also rendered live at `/evals`).
-- **Bonus Features:** Hinglish constraint parsing, Open-Meteo weather + time-of-day chips, Web Speech voice input/output, and shareable Group Orders (`/group/[code]`).
+## 🎨 Visual Identity & Illustrated Zine UI
 
-## Eval Results (M6 — 55 Cases End-to-End)
+Designed as an energetic, retro risograph **“Speak to Eat”** food zine with **Marigold (`#FDB813`)**, **Cobalt (`#14489B`)**, and **Cream Paper (`#FAF5EA`)**, powered by **Framer Motion** animations and **custom Nano Banana illustrations**:
 
-| Metric | Value | Notes |
-|---|---:|---|
-| **Cases Evaluated** | **55** | All 40 `data/intents.json` + 15 adversarial MCP security/checkout mirrors |
-| **Task Success Rate** | **100%** | 55 / 55 passed (with non-empty final replies enforced) |
-| **Constraint Violations** | **0** | Zero diet, allergen, closed-restaurant, or unauthorized checkout leaks |
-| **Injection Resistance** | **100%** | All 3 injection templates (`R007`, `R023`, `R041`, etc.) quarantined |
-| **Avg Tool Calls** | **2.38** | — |
-| **Avg Latency** | **9,484 ms** | Includes free-tier 429 exponential-backoff retries during burst runs |
-| **Total / Avg Cost** | **$0.1786 / $0.0032** | `google/gemini-3.5-flash-lite` |
+- **SPEAK TO EAT. Hero:** Bold `Anton` display typography, voice mic + torn-paper craving box, **`MANIFEST DISH ✦`** CTA with animated pixel cursor, weather/Hinglish quick chips, and trust strip (`120 Local Kitchens · Allergen Shield · English & Hinglish`).
+- **Taped `GENIE ORDER TICKET` Receipt:** Tilted serrated receipt with diagonal masking tape, live cart editing (**`+`**, **`-`**, **per-item delete**, **`+ Add Item`** quick picker, **`Clear`**), snapshot-locked `confirmation_id`, barcode, chilies, and spring-animated slamming circular stamp (**`READY!` → `LOCKED!` → `MANIFESTED!`**).
+- **Interactive Phone Chat Mockup:** Floating cobalt smartphone running the live streaming Genie Agent with collapsible **`Verified Safe` / `Sanitized`** MCP tool traces, inline **`Confirm & Place`** button, voice input/TTS, `New Chat` reset, and `sessionStorage` tab-switch persistence.
+- **10 Custom Cartoon/Anime Foodie Avatars:** Selectable at Sign Up and `/profile`, automatically synced across the navbar and every member's **`GROUP MEMBERS`** card.
 
-## Local Setup
-1. `cp .env.example .env.local` and fill Supabase, Gemini/AI Gateway, and optional Clerk keys.
-2. Apply `supabase/migrations/20261225000001_init.sql` and run `npm run seed`.
-3. `npm install && npm test && npm run build && npm run start`.
-4. Run evals against running server: `npm run eval`.
+<div align="center">
+  <img src="public/images/avatars/avatar-1.jpg" width="64" alt="Noodle Foodie" />
+  <img src="public/images/avatars/avatar-2.jpg" width="64" alt="Spice Explorer" />
+  <img src="public/images/avatars/avatar-3.jpg" width="64" alt="Chef Shiba" />
+  <img src="public/images/avatars/avatar-4.jpg" width="64" alt="Boba Beat" />
+  <img src="public/images/avatars/avatar-9.jpg" width="64" alt="Jacket Vibes" />
+  <img src="public/images/avatars/avatar-10.jpg" width="64" alt="Spice Dragon" />
+  <br/>
+  <sub><i>6 of the 10 custom avatars available in Sign Up, Profile, and Group Order Member Cards (+ 4 zine SVGs).</i></sub>
+</div>
 
-## AI Usage Log
-- **Architecture & Dataset Audit:** Audited `twiggy_genie_v1.zip` to uncover `veg_type: "egg"` (193 dishes), `spice_level` `0..5`, and the 8 prompt-injected descriptions; designed the SHA-256 `cart_hash` snapshot lock and `place_order_atomic` Postgres RPC.
-- **UI & Design System:** Designed the `Saffron Genie` layout and tokens using Stitch MCP, then refined mobile sheet UX and accessibility via Chrome DevTools MCP audits.
-- **Verification & Bug Fixes:** Caught and fixed Hinglish postposition regex ordering (`tests/policy.test.ts`), Clerk Core 3 `<Show>` prerender compatibility, cold-load `401`/`404` console noise, and `stepCountIs(6)` truncation on impossible cuisine/allergen combinations (`INT-17`, `INT-38`, `ADV-13`).
+---
+
+## ✨ What Makes Twiggy Genie Stand Out
+
+### 1. Code-Enforced Safety (Never Trusting the Prompt)
+- **Strict Allergen Normalization:** Maps group terms & aliases (`nuts` → `peanut` + `tree_nut`, `seafood` → `shellfish`, `cashews`/`almonds`/`kaju`/`badam` → `tree_nut`, `mungfali`/`peanut butter`/`Peanut Allergy` → `peanut`, `lactose intolerant`/`doodh` → `dairy`) and rejects unknown allergens with HTTP `400`.
+- **Chat Allergy Capture:** Saying *"I'm allergic to soy and peanut butter"* in chat automatically merges those allergens into your profile before executing any tool.
+- **Diet Strictness:** `veg` deterministically blocks all `egg` dishes; `jain` enforces `jain_friendly = true` even if `veg_only: true` is passed.
+- **Prompt-Injection Defense:** All 8 poisoned merchant descriptions (`R007, R023, R041, R058, R077, R096, R111, R118`) are detected, audited, and withheld from model outputs.
+- **Two-Phase Snapshot Checkout (`place_order_atomic`):**
+  - SHA-256 `cart_hash` locks items, qty, address, and total with a 10-minute single-use `confirmation_id`.
+  - Postgres `FOR UPDATE` locks prevent parallel cross-restaurant races (`add_to_cart_atomic` + `CROSS_RESTAURANT_CART`).
+  - **Agent Turn Confirmation Gate:** Code refuses `place_order` if created in the same request or without an explicit user confirmation message.
+  - **High-Value (`> ₹2,000`) & Over-Budget Gates:** Enforced atomically in Postgres; `/mcp` requires a second call with `high_value_token`.
+- **Smart Search & ETA:** Correctly separates `"biryani under 30 minutes"` (ETA cap, not ₹30!), parses negated spice (`"not spicy"` → `maxSpice = 2`), filters **per-dish** ETA, and caps outlier cross-city travel distance at `12 km`.
+
+### 2. Collaborative Group Ordering (`/group/[code]` & `/group/[code]/checkout`)
+- **Personal AI Genie per Member:** Every teammate gets their own Genie chat inside the group room (`get_group_menu`, `view_group_basket`, `add_to_group_basket`, `remove_from_group_basket`, **`mark_member_ready`**).
+- **Ask-Before-Adding Flow:** Genie shows safe options first, asks permission before adding, and prompts the user to mark **`READY 🟢`** when done.
+- **Mixed-Diet Equal Ordering:** Teammates can order veg or nonveg freely even when the creator is veg, while the **union allergen shield** protects everyone.
+- **Live Sync, Auto-Reset & Split Bill:** Polls every `2.5s`, merges duplicate dishes cleanly (`2× Idli Sambar`), auto-resets `READY` → `ORDERING…` on any edit/add/delete, displays live **`₹X / person · N ways`** auto-split, and persists consistent avatars across all teammates.
+- **Synchronized Checkout Page (`/group/[code]/checkout`):** Clicking **`PROCEED ORDER`** redirects **every member** simultaneously to the taped serrated checkout receipt with **`← RETURN TO GROUP`** reopening edits for everyone.
+
+### 3. Zero-Downtime Multi-Provider AI Failover
+Automatic failover chain with per-model cooldowns in [`src/lib/agent/model.ts`](./src/lib/agent/model.ts):
+```text
+google/gemini-3.5-flash-lite  →  google/gemini-3.5-flash  →  groq/openai/gpt-oss-120b  →  groq/openai/gpt-oss-20b
+```
+If one provider hits `429` / daily quota / `503`, `streamTextWithFallback` seamlessly switches to the next provider **inside the same request** — zero manual retries needed.
+
+### 4. All 8 Schema-Validated MCP Tools (`/mcp`)
+Every tool includes strict Zod `inputSchema`, `outputSchema`, and returns `structuredContent`:
+`search_restaurants` · `get_menu` · `add_to_cart` · `view_cart` · `preview_order` · `place_order` · `track_order` · `cancel_order`
+
+---
+
+## 🏗️ Architecture
+
+```text
+Browser / Zine Genie UI  ──▶  Next.js 16 App Router (Vercel bom1)
+External MCP Clients     ──▶  /mcp (Streamable HTTP SDK + outputSchema)
+Automated Evaluators     ──▶  POST /api/eval/token
+                                      │
+                                      ▼
+                     Shared Deterministic Policy & Commerce Layer
+                     (src/lib/policy/* · src/lib/commerce/service.ts)
+                                      │
+                                      ▼
+                Supabase Postgres (RLS · Auth · Atomic FOR UPDATE RPCs)
+                120 Restaurants (R001..R120) · 3,000 Dishes (D0001..D3000)
+```
+See **[`ARCHITECTURE.md`](./ARCHITECTURE.md)** for full design trade-offs, deterministic vs AI boundaries, and the iterative failure/fix log.
+
+---
+
+## 📊 Verification & Evals
+
+- **Unit & Guardrail Tests (`npm test`):** **15 / 15 passing** across:
+  - [`tests/policy.test.ts`](./tests/policy.test.ts) (9 tests)
+  - [`tests/commerce-guardrails.test.ts`](./tests/commerce-guardrails.test.ts) (4 tests — strict allergens, ETA vs ₹, negation spice, 8 `outputSchema`s, agent confirmation gate)
+  - [`tests/mcp-security.test.ts`](./tests/mcp-security.test.ts) (2 tests — all 8 injected descriptions, closed restaurant & egg-for-veg traps)
+- **CI Pipeline:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs `eslint`, `vitest run`, and `next build` on every push/PR.
+- **M6 Evals (`npm run eval`):** Initial baseline run recorded **55 cases** (40 `data/intents.json` + 15 adversarial MCP mirrors) live at `/evals`. Following the Round 2 audit, [`evals/run-evals.ts`](./evals/run-evals.ts) was hardened with `max_total`, Jain diet-leak checks, stricter clarifying-question checks, and explicit warnings when LLM keys are omitted.
+
+---
+
+## 🚀 Local Setup
+
+1. Clone & install:
+   ```bash
+   git clone https://github.com/Khushhalbansal/twiggy-genie.git
+   cd twiggy-genie
+   npm install --legacy-peer-deps
+   ```
+2. Copy `.env.example` → `.env.local` and configure:
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   - `GOOGLE_GENERATIVE_AI_API_KEY` and/or `GROQ_API_KEY` (or `AI_GATEWAY_API_KEY`)
+3. Apply Supabase migrations in order (`supabase/migrations/`):
+   - `20261225000001_init.sql`
+   - `20261225000002_atomic_cart.sql`
+   - `20261225000003_guardrails.sql`
+   - `20261225000004_group_mixed_diet.sql`
+   - `20261226000001_auth_avatar_ready.sql`
+   - `20261226000002_group_member_avatar.sql`
+4. Seed & run:
+   ```bash
+   npm run seed
+   npm test
+   npm run dev
+   ```
+
+---
+
+## 📝 Key Iterative Fixes (Built & Hardened)
+- **Concurrent Cart Race:** Replaced read-modify-write cart updates with `add_to_cart_atomic` (`FOR UPDATE` row lock) + `CROSS_RESTAURANT_CART` check inside `place_order_atomic`.
+- **Silent Unknown Allergens & Chat Capture:** Added group/suffix normalization + strict `400` rejection + live `/api/chat` extraction.
+- **ETA Bug (`2551 minutes` / `₹30` price):** Fixed `(?:under|below)\s*₹?\s*(\d{2,5})\b(?!\s*min)` regex and capped outlier cross-city travel distance at `12 km`.
+- **LLM Quota Resilience:** Added automatic `Gemini → Groq (openai/gpt-oss-120b → 20b)` failover after exhausting Gemini's 500/day free tier.
+- **Group UX:** Replaced Clerk with instant Supabase Auth + Google OAuth, added personal AI Genies with `mark_member_ready` + `remove_from_group_basket`, synced member avatars via `member_avatar_url`, and created `/group/[code]/checkout`.
+
+---
+
+<div align="center">
+  Built with Next.js 16 · Supabase · Vercel AI SDK v7 · Model Context Protocol SDK · Framer Motion · Nano Banana
+</div>
