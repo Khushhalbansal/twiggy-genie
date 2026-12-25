@@ -227,7 +227,7 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
           </div>
 
           {showPrefTip && pathname === '/' && (
-            <div className="absolute right-3 top-full z-50 mt-1.5 flex items-center gap-2 rounded-xl border-2 border-[#14489B] bg-[#FFFDF8] px-3 py-1.5 font-sans text-[11px] font-semibold text-[#14489B] shadow-[3px_3px_0_#14489B] sm:right-5">
+            <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border-2 border-[#14489B] bg-[#FFFDF8] px-3 py-1 font-sans text-[11px] font-semibold text-[#14489B] shadow-[2.5px_2.5px_0_#14489B] sm:absolute sm:right-5 sm:top-full sm:z-50 sm:mt-1.5 sm:justify-start sm:py-1.5">
               <span className="font-mono text-xs text-[#FDB813]">▲</span>
               <span>Optional: set your diet &amp; allergies here!</span>
               <button

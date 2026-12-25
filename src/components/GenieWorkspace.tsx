@@ -927,7 +927,7 @@ export function GenieWorkspace() {
           </div>
 
           {/* Retention Trust Strip */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] font-bold uppercase tracking-wide text-[#14489B]/80">
+          <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[9.5px] font-bold uppercase tracking-normal text-[#14489B]/85 sm:whitespace-nowrap">
             <span>⚡ 120 Local Kitchens</span>
             <span>·</span>
             <span>🔒 Allergen Shield</span>

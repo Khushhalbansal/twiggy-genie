@@ -100,7 +100,7 @@ function IllustratedSticker({
       <img
         src={src}
         alt={alt}
-        className={`${className} object-contain mix-blend-multiply`}
+        className={`${className} object-contain mix-blend-multiply brightness-[1.09] contrast-[1.12]`}
         loading="eager"
         decoding="async"
       />
