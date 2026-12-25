@@ -14,9 +14,13 @@ const PatchProfileBody = z.object({
 });
 
 export async function GET(req: Request) {
+  const hasBearer = req.headers.get('authorization')?.toLowerCase().startsWith('bearer ');
   const profile = await resolveAuthContext(req);
-  if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  return NextResponse.json({ profile });
+  if (!profile) {
+    if (hasBearer) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ authenticated: false, profile: null });
+  }
+  return NextResponse.json({ authenticated: true, profile });
 }
 
 export async function PATCH(req: Request) {

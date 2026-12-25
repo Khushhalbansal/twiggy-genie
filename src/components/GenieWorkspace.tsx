@@ -23,6 +23,7 @@ import {
   Trash2,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 
 interface CartState {
@@ -175,20 +176,20 @@ export function GenieWorkspace() {
     let mounted = true;
     (async () => {
       const check = await fetch('/api/profile');
-      if (check.status === 401) {
+      const checkData = check.ok ? await check.json() : null;
+      if (!check.ok || !checkData?.profile) {
         await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         window.dispatchEvent(new Event('twiggy:profile-updated'));
       }
       if (!mounted) return;
       setReady(true);
-      await refreshCart();
       const wRes = await fetch('/api/weather');
       if (wRes.ok && mounted) setWeather(await wRes.json());
     })();
     return () => {
       mounted = false;
     };
-  }, [refreshCart]);
+  }, []);
 
   // Keep right-hand Cart Drawer synced whenever AI finishes a step
   useEffect(() => {
@@ -340,15 +341,15 @@ export function GenieWorkspace() {
   ];
 
   return (
-    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-12">
-      {/* Left 62% (7 cols) — Genie Chat + Tool Trace */}
-      <section className="flex h-[calc(100vh-7.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-sm lg:col-span-7 xl:col-span-8">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-50/70 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#EA580C]" />
-            <span className="font-display text-sm font-semibold text-slate-900">Genie Ordering Agent</span>
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 py-3 sm:px-4 sm:py-4 lg:grid-cols-12">
+      {/* Left 62% (7/8 cols) — Genie Chat + Tool Trace */}
+      <section className="flex h-[calc(100dvh-6.2rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-sm sm:h-[calc(100dvh-5.5rem)] lg:col-span-7 xl:col-span-8">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-50/70 px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C]" />
+            <span className="truncate font-display text-sm font-semibold text-slate-900">Genie Ordering Agent</span>
             {weather && (
-              <span className="rounded-full bg-orange-50 px-2 py-0.5 font-mono text-[11px] text-[#EA580C]">
+              <span className="whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 font-mono text-[10px] text-[#EA580C] sm:text-[11px]">
                 {weather.city} · {weather.weatherLabel}
                 {weather.tempC !== null ? ` ${weather.tempC}°C` : ''}
               </span>
@@ -485,6 +486,9 @@ export function GenieWorkspace() {
             {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </button>
           <input
+            id="genie-chat-input"
+            name="message"
+            aria-label="Message Twiggy Genie"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={ready ? 'Ask in English or Hinglish (e.g. "make it two", "no peanuts")...' : 'Initializing session...'}
@@ -493,6 +497,7 @@ export function GenieWorkspace() {
           />
           <button
             type="submit"
+            aria-label="Send message"
             disabled={!ready || isBusy || !input.trim()}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 text-sm font-medium text-white shadow-xs transition hover:bg-orange-700 disabled:opacity-40"
           >
@@ -502,11 +507,17 @@ export function GenieWorkspace() {
         </form>
       </section>
 
-      {/* Right 38% (5/4 cols) — Sticky Live Cart & Snapshot-Locked Checkout */}
+      {/* Right 38% (5/4 cols) — Sticky Live Cart & Snapshot-Locked Checkout (slide-over sheet on mobile) */}
+      {mobileCartOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileCartOpen(false)}
+        />
+      )}
       <aside
         className={`${
-          mobileCartOpen ? 'block' : 'hidden lg:block'
-        } h-fit rounded-2xl border border-slate-900/10 bg-white p-4 shadow-sm lg:sticky lg:top-20 lg:col-span-5 xl:col-span-4`}
+          mobileCartOpen ? 'fixed inset-x-3 bottom-3 top-20 z-50 overflow-y-auto' : 'hidden lg:block'
+        } h-fit max-h-[calc(100dvh-6rem)] rounded-2xl border border-slate-900/10 bg-white p-4 shadow-lg lg:sticky lg:top-20 lg:col-span-5 lg:shadow-sm xl:col-span-4`}
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
@@ -515,22 +526,32 @@ export function GenieWorkspace() {
               {cart?.restaurant ? `${cart.restaurant.name} · ${cart.restaurant.city}` : 'No restaurant selected'}
             </p>
           </div>
-          {cart && !cart.empty && (
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] text-emerald-700">
-                <Clock className="h-3 w-3" />
-                {cart.eta_minutes}m
-              </span>
-              <button
-                type="button"
-                onClick={handleClearCart}
-                aria-label="Clear cart"
-                className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            {cart && !cart.empty && (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] text-emerald-700">
+                  <Clock className="h-3 w-3" />
+                  {cart.eta_minutes}m
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearCart}
+                  aria-label="Clear cart"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileCartOpen(false)}
+              aria-label="Close cart drawer"
+              className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {!cart || cart.empty ? (

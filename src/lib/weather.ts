@@ -46,17 +46,18 @@ export async function getTimeAndWeatherSuggestion(params: {
   const chips: string[] = [];
   if (weatherLabel === 'Rainy') {
     chips.push('Barish ho rahi hai, garma-garam street food or biryani?');
-  } else if (weatherLabel === 'Hot') {
-    chips.push('Something light, cool dessert or healthy bowl under ₹300');
+  } else {
+    chips.push('Bhai kuch teekha veg 300 ke andar, peanut mat daalna');
   }
 
-  if (timeSlot === 'breakfast') chips.push('Quick South Indian tiffin under ₹250');
+  if (weatherLabel === 'Hot') chips.push('Something light, cool dessert or healthy bowl under ₹300');
+  else if (timeSlot === 'breakfast') chips.push('Quick South Indian tiffin under ₹250');
   else if (timeSlot === 'lunch') chips.push('Fast lunch thali or biryani under 30 mins');
-  else if (timeSlot === 'evening_snack') chips.push('Bhai kuch teekha street food ₹250 ke andar');
+  else if (timeSlot === 'evening_snack') chips.push('Something spicy street food under ₹250');
   else if (timeSlot === 'dinner') chips.push('Spicy dinner under ₹350, arriving within 30 mins');
   else chips.push('Late-night comfort meal open right now');
 
-  chips.push('Show my cart and suggest a dessert');
+  chips.push('Order from Spice House 7, whatever they recommend');
 
   return {
     city: params.city,

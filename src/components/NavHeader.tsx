@@ -46,11 +46,11 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-900/10 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 font-display text-base font-bold tracking-tight text-slate-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EA580C] text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Link href="/" className="flex shrink-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#EA580C] text-white shadow-sm sm:h-8 sm:w-8">
+              <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
             <span>Twiggy Genie</span>
           </Link>
@@ -58,7 +58,7 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
           {profile && (
             <Link
               href="/profile"
-              className="hidden items-center gap-1.5 rounded-full border border-emerald-600/20 bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-800 md:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full border border-emerald-600/20 bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-800 lg:inline-flex"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
               <span>
@@ -69,7 +69,7 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
           )}
         </div>
 
-        <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-1 sm:flex" aria-label="Primary navigation">
           {NAV_LINKS.map((item) => {
             const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href.replace('/new', ''));
             return (
@@ -88,8 +88,8 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-700 sm:inline-flex">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-700 md:inline-flex">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             MCP /mcp
           </span>
@@ -103,7 +103,7 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
                 <SignInButton mode="modal">
                   <button
                     type="button"
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                    className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800 sm:px-3 sm:py-1.5"
                   >
                     Sign in
                   </button>
@@ -120,6 +120,24 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
           )}
         </div>
       </div>
+
+      {/* Compact mobile nav strip without overflow clipping */}
+      <nav className="flex items-center justify-between border-t border-slate-100 px-2 py-1 sm:hidden" aria-label="Mobile navigation">
+        {NAV_LINKS.map((item) => {
+          const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href.replace('/new', ''));
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                active ? 'bg-orange-50 text-[#EA580C]' : 'text-slate-600'
+              }`}
+            >
+              {item.label.replace(' & MCP', '').replace(' Order', '')}
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 }

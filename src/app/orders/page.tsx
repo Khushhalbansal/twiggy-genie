@@ -30,7 +30,8 @@ export default function OrdersPage() {
 
   const load = useCallback(async () => {
     const check = await fetch('/api/profile');
-    if (check.status === 401) {
+    const body = check.ok ? await check.json() : null;
+    if (!body?.profile) {
       await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     }
     const res = await fetch('/api/orders');

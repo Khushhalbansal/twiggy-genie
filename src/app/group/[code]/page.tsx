@@ -41,7 +41,8 @@ export default function GroupOrderPage() {
 
   const ensureAuth = async () => {
     const res = await fetch('/api/profile');
-    if (res.status === 401) {
+    const body = res.ok ? await res.json() : null;
+    if (!body?.profile) {
       await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     }
   };
@@ -131,12 +132,12 @@ export default function GroupOrderPage() {
             Share the generated link with friends — each person adds dishes safely checked against their own allergens.
           </p>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Group Title</label>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+            <label htmlFor="group-title" className="block text-xs font-semibold text-slate-700">Group Title</label>
+            <input id="group-title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Restaurant ID (e.g. R001..R120)</label>
-            <input value={restaurantId} onChange={(e) => setRestaurantId(e.target.value.toUpperCase())} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm" />
+            <label htmlFor="group-restaurant-id" className="block text-xs font-semibold text-slate-700">Restaurant ID (e.g. R001..R120)</label>
+            <input id="group-restaurant-id" name="restaurant_id" value={restaurantId} onChange={(e) => setRestaurantId(e.target.value.toUpperCase())} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm" />
           </div>
           {msg && <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-800">{msg}</p>}
           <button type="submit" className="w-full rounded-xl bg-[#EA580C] py-2.5 text-sm font-semibold text-white hover:bg-orange-700">
@@ -189,12 +190,18 @@ export default function GroupOrderPage() {
         <div className="space-y-3 rounded-2xl border border-slate-900/10 bg-white p-4 lg:col-span-7">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <input
+              id="group-member-name"
+              name="member_name"
+              aria-label="Your name"
               value={memberName}
               onChange={(e) => setMemberName(e.target.value)}
               placeholder="Your name"
               className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
             />
             <input
+              id="group-member-allergens"
+              name="member_allergens"
+              aria-label="Your allergens"
               value={memberAllergens}
               onChange={(e) => setMemberAllergens(e.target.value)}
               placeholder="Your allergens (e.g. peanut, dairy)"

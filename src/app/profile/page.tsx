@@ -21,12 +21,14 @@ export default function ProfilePage() {
     setOrigin(window.location.origin);
     (async () => {
       let res = await fetch('/api/profile');
-      if (res.status === 401) {
+      let body = res.ok ? await res.json() : null;
+      if (!body?.profile) {
         await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         res = await fetch('/api/profile');
+        body = res.ok ? await res.json() : null;
       }
-      if (res.ok) {
-        const { profile } = await res.json();
+      if (body?.profile) {
+        const { profile } = body;
         setDiet(profile.diet);
         setAllergens(profile.allergens ?? []);
         setCity(profile.city);
@@ -132,8 +134,10 @@ export default function ProfilePage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">City</label>
+            <label htmlFor="profile-city" className="block text-xs font-semibold text-slate-700">City</label>
             <select
+              id="profile-city"
+              name="city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
@@ -146,8 +150,10 @@ export default function ProfilePage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Default Budget (₹)</label>
+            <label htmlFor="profile-budget" className="block text-xs font-semibold text-slate-700">Default Budget (₹)</label>
             <input
+              id="profile-budget"
+              name="default_budget"
               type="number"
               min={50}
               value={budget}
@@ -158,8 +164,10 @@ export default function ProfilePage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700">Delivery Address</label>
+          <label htmlFor="profile-address" className="block text-xs font-semibold text-slate-700">Delivery Address</label>
           <input
+            id="profile-address"
+            name="address"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
