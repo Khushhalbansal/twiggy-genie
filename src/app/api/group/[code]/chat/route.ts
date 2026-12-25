@@ -255,6 +255,30 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     },
   });
 
+  const markMemberReadyTool = tool({
+    description:
+      'Mark the current member as READY (green signal) or NOT READY (ordering) in the database for this group order. Always call this tool whenever the user says they are ready, done, set, or not ready.',
+    inputSchema: z.object({
+      ready: z.boolean().default(true).describe('true to mark READY, false to reset back to ORDERING'),
+    }),
+    execute: async (args) => {
+      const key = memberName.trim().toLowerCase();
+      const { data: fresh } = await db.from('group_orders').select('ready_members').eq('code', code).maybeSingle();
+      const existing = ((fresh?.ready_members as string[] | null) ?? []).filter(
+        (r) => r.trim().toLowerCase() !== key,
+      );
+      const nextReady = args.ready ? [...existing, memberName] : existing;
+      const { error } = await db.from('group_orders').update({ ready_members: nextReady }).eq('code', code);
+      if (error) return { ok: false, error: error.message };
+      return {
+        ok: true,
+        member_name: memberName,
+        status: args.ready ? 'READY' : 'ORDERING',
+        ready_members: nextReady,
+      };
+    },
+  });
+
   const systemPrompt = `You are ${memberName}'s personal Twiggy Genie inside Group Order "${group.title}" (${code}) at ${restaurant.name} (${restaurant.city}).
 - Every member in this group is EQUAL. Anyone can order veg, egg, or nonveg dishes freely.
 - ALWAYS respect the group's union allergen shield (declared by ${memberName}: ${memberAllergens.join(', ') || 'none'}).
@@ -262,7 +286,8 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   1. When ${memberName} asks for food (in English or Hinglish), call get_group_menu FIRST and show the top matching safe options with exact ₹ prices, veg/nonveg, and spice levels.
   2. DO NOT call add_to_group_basket until ${memberName} clearly picks a dish or confirms ("yes", "add it", "haan", etc.).
   3. If ${memberName} asks to remove, delete, or reduce an item, call view_group_basket (if needed) and remove_from_group_basket immediately!
-  4. Immediately after add_to_group_basket succeeds, confirm what you added and ask: "Want to add anything else, or tap **I'm Ready (Green Signal)** so the group knows you're set?"
+  4. Immediately after add_to_group_basket succeeds, confirm what you added and ask: "Want to add anything else, or tell me 'I am ready' (or tap **MARK I'M READY**) so the group knows you're set?"
+  5. Whenever ${memberName} says "I am ready", "ready", "done", "good to go", "set", or "green signal", you MUST call mark_member_ready(ready=true) — NEVER claim you marked them ready without calling the tool! If they say "not ready", call mark_member_ready(ready=false).
 - Keep replies warm, crisp, and helpful.`;
 
   const result = streamText({
@@ -274,6 +299,7 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
       view_group_basket: viewGroupBasketTool,
       add_to_group_basket: addToGroupBasketTool,
       remove_from_group_basket: removeFromGroupBasketTool,
+      mark_member_ready: markMemberReadyTool,
     },
     stopWhen: stepCountIs(6),
     maxRetries: 3,
