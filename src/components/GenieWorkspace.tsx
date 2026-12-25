@@ -2,6 +2,7 @@
 
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -26,6 +27,15 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import {
+  BobaSticker,
+  ChiliSticker,
+  DumplingSticker,
+  PizzaSticker,
+  RamenSticker,
+  SparkleBurst,
+  TicketBarcode,
+} from './ZineStickers';
 
 interface CartState {
   empty: boolean;
@@ -85,7 +95,7 @@ function renderInlineMarkdown(text: string) {
   return parts.map((segment, i) => {
     if (segment.startsWith('**') && segment.endsWith('**')) {
       return (
-        <strong key={i} className="font-semibold">
+        <strong key={i} className="font-bold">
           {segment.slice(2, -2)}
         </strong>
       );
@@ -99,7 +109,7 @@ function renderInlineMarkdown(text: string) {
     }
     if (segment.startsWith('`') && segment.endsWith('`')) {
       return (
-        <code key={i} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[12px] text-slate-800">
+        <code key={i} className="rounded bg-[#FDB813]/25 px-1 py-0.5 font-mono text-[11px] text-[#0E3575]">
           {segment.slice(1, -1)}
         </code>
       );
@@ -114,19 +124,19 @@ function FormattedText({ text }: { text: string }) {
     <div className="space-y-1">
       {lines.map((line, idx) => {
         const trimmed = line.trim();
-        if (!trimmed) return <div key={idx} className="h-1" />;
+        if (!trimmed) return <div key={idx} className="h-0.5" />;
         if (trimmed.startsWith('### ')) {
           return (
-            <h4 key={idx} className="pt-1 font-display text-xs font-bold uppercase tracking-wide text-slate-700">
+            <h4 key={idx} className="pt-1 font-display text-[11px] font-bold uppercase tracking-wide text-[#14489B]">
               {renderInlineMarkdown(trimmed.slice(4))}
             </h4>
           );
         }
-        if (/^[-*]\s+/.test(trimmed)) {
+        if (/^[-*•]\s+/.test(trimmed)) {
           return (
-            <div key={idx} className="flex gap-1.5 pl-1">
-              <span className="text-[#EA580C]">•</span>
-              <span>{renderInlineMarkdown(trimmed.replace(/^[-*]\s+/, ''))}</span>
+            <div key={idx} className="flex gap-1.5 pl-0.5">
+              <span className="font-bold text-[#14489B]">•</span>
+              <span>{renderInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ''))}</span>
             </div>
           );
         }
@@ -152,53 +162,67 @@ function ToolTraceCard({ part }: { part: ToolPartLike }) {
     (output.restaurant as Record<string, unknown>).injection_detected;
 
   return (
-    <div className="my-1.5 rounded-xl border border-slate-900/10 bg-slate-50/90 text-xs">
+    <div className="my-1.5 overflow-hidden rounded-lg border-[1.5px] border-[#14489B]/30 bg-[#FAF5EA] text-[11px]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-100/70"
+        className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-[#FDB813]/15"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          {open ? <ChevronDown className="h-3.5 w-3.5 text-slate-500" /> : <ChevronRight className="h-3.5 w-3.5 text-slate-500" />}
-          <span className="font-mono font-semibold text-slate-800">{toolName}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {open ? (
+            <ChevronDown className="h-3 w-3 text-[#14489B]" />
+          ) : (
+            <ChevronRight className="h-3 w-3 text-[#14489B]" />
+          )}
+          <span className="font-mono font-bold text-[#14489B]">{toolName}</span>
           {part.state !== 'output-available' ? (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] text-amber-800">running</span>
+            <span className="rounded-full bg-[#FDB813]/40 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#0E3575]">
+              running
+            </span>
           ) : blocked ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 font-mono text-[10px] font-medium text-red-800">
-              <ShieldAlert className="h-3 w-3" />
-              {String(output?.error_code ?? 'Blocked Guardrail')}
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-red-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-red-800">
+              <ShieldAlert className="h-2.5 w-2.5" />
+              {String(output?.error_code ?? 'Blocked')}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-800">
-              <ShieldCheck className="h-3 w-3" />
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-800">
+              <ShieldCheck className="h-2.5 w-2.5" />
               Verified Safe
             </span>
           )}
           {Boolean(injection || menuInjection) && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 font-mono text-[10px] font-medium text-red-800">
-              <Lock className="h-3 w-3" />
-              Sanitized Injection
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-red-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-red-800">
+              <Lock className="h-2.5 w-2.5" />
+              Sanitized
             </span>
           )}
         </div>
-        <span className="font-mono text-[10px] text-slate-400">{open ? 'hide' : 'inspect'}</span>
+        <span className="font-mono text-[9px] font-semibold text-[#14489B]/60">{open ? 'hide' : 'inspect'}</span>
       </button>
 
-      {open && (
-        <div className="border-t border-slate-200/80 bg-white px-3 py-2 font-mono text-[11px] text-slate-700">
-          {part.input !== undefined && (
-            <div className="mb-1.5">
-              <span className="text-slate-400">input: </span>
-              <span className="break-all">{JSON.stringify(part.input)}</span>
-            </div>
-          )}
-          {output !== undefined && (
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-2 text-[10px]">
-              {JSON.stringify(output, null, 2)}
-            </pre>
-          )}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden border-t border-[#14489B]/20 bg-white px-2 py-1.5 font-mono text-[10px] text-slate-700"
+          >
+            {part.input !== undefined && (
+              <div className="mb-1">
+                <span className="font-bold text-[#14489B]">input: </span>
+                <span className="break-all">{JSON.stringify(part.input)}</span>
+              </div>
+            )}
+            {output !== undefined && (
+              <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-words rounded bg-[#FAF5EA] p-1.5 text-[9px]">
+                {JSON.stringify(output, null, 2)}
+              </pre>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -206,6 +230,7 @@ function ToolTraceCard({ part }: { part: ToolPartLike }) {
 export function GenieWorkspace() {
   const [ready, setReady] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [heroInput, setHeroInput] = useState('');
   const [input, setInput] = useState('');
   const [cart, setCart] = useState<CartState | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
@@ -218,6 +243,7 @@ export function GenieWorkspace() {
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const ticketRef = useRef<HTMLDivElement | null>(null);
 
   const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat' }), []);
   const { messages, setMessages, sendMessage, regenerate, status, error } = useChat({ transport });
@@ -226,9 +252,20 @@ export function GenieWorkspace() {
   const refreshCart = useCallback(async () => {
     const res = await fetch('/api/cart');
     if (res.ok) {
-      const data = await res.json();
+      const data = (await res.json()) as CartState;
       setCart(data);
+      const count = data.items?.reduce((sum, i) => sum + i.quantity, 0) ?? 0;
+      window.dispatchEvent(new CustomEvent('twiggy:cart-updated', { detail: { count } }));
     }
+  }, []);
+
+  useEffect(() => {
+    const openCartHandler = () => {
+      if (window.innerWidth < 1280) setMobileCartOpen(true);
+      else ticketRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    window.addEventListener('twiggy:open-cart', openCartHandler);
+    return () => window.removeEventListener('twiggy:open-cart', openCartHandler);
   }, []);
 
   useEffect(() => {
@@ -280,7 +317,7 @@ export function GenieWorkspace() {
     };
   }, [setMessages]);
 
-  // Persist chat across tab switches and sync cart/preview/order state when Genie finishes
+  // Persist chat across tab switches (including errors) and sync cart/preview/order state
   useEffect(() => {
     if (!ready) return;
     if (profileId && !isBusy) {
@@ -311,7 +348,11 @@ export function GenieWorkspace() {
           }));
           break;
         }
-        if (part.type === 'tool-preview_order' && part.output && (part.output as { confirmation_id?: string }).confirmation_id) {
+        if (
+          part.type === 'tool-preview_order' &&
+          part.output &&
+          (part.output as { confirmation_id?: string }).confirmation_id
+        ) {
           const out = part.output as unknown as PreviewState;
           setPreview(out);
           setHighValueAck(false);
@@ -328,7 +369,7 @@ export function GenieWorkspace() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, isBusy]);
 
-  // Optional Voice Output (TTS) for latest completed assistant reply
+  // Optional Voice Output (TTS)
   useEffect(() => {
     if (!speakReplies || status !== 'ready' || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const last = [...messages].reverse().find((m) => m.role === 'assistant');
@@ -343,7 +384,7 @@ export function GenieWorkspace() {
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
   }, [status, speakReplies, messages]);
 
-  // Subscribe to SSE live order updates (G3) when an order is placed from cart
+  // Subscribe to SSE live order updates
   useEffect(() => {
     if (!liveOrder?.order_id) return;
     const es = new EventSource(`/api/orders/${liveOrder.order_id}/stream`);
@@ -367,6 +408,13 @@ export function GenieWorkspace() {
     await sendMessage({ text });
   };
 
+  const handleHeroManifest = async () => {
+    const craving = heroInput.trim() || defaultChips[0];
+    setHeroInput('');
+    await handleSend(craving);
+    scrollRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
   const handleNewChat = () => {
     setMessages([]);
     setPreview(null);
@@ -381,7 +429,7 @@ export function GenieWorkspace() {
     }
   };
 
-  const toggleVoice = () => {
+  const toggleVoice = (target: 'hero' | 'chat') => {
     const SR =
       typeof window !== 'undefined'
         ? (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
@@ -405,7 +453,10 @@ export function GenieWorkspace() {
     setListening(true);
     rec.onresult = (e) => {
       const transcript = e.results?.[0]?.[0]?.transcript;
-      if (transcript) setInput(transcript);
+      if (transcript) {
+        if (target === 'hero') setHeroInput(transcript);
+        else setInput(transcript);
+      }
     };
     rec.onerror = () => setListening(false);
     rec.onend = () => setListening(false);
@@ -509,377 +560,618 @@ export function GenieWorkspace() {
   };
 
   const defaultChips = weather?.chips ?? [
-    'Order something spicy under ₹300 in 30 mins, no peanuts, veg',
+    'Order something spicy under ₹300, veg, no peanuts',
     'Bhai kuch teekha veg 280 ke andar, peanut mat daalna',
-    'Order from Spice House 7, whatever they recommend',
+    'Biryani under 30 minutes',
   ];
 
+  const stampText = liveOrder ? 'MANIFESTED!' : preview ? 'LOCKED!' : 'READY!';
+  const ticketNumber = liveOrder ? liveOrder.order_id : preview ? preview.confirmation_id.slice(-4).toUpperCase() : '#042';
+
+  const renderOrderTicketBody = () => (
+    <div className="font-mono text-[#14489B]">
+      {/* Receipt Header */}
+      <div className="border-b-2 border-dashed border-[#14489B]/40 pb-2 text-center">
+        <div className="font-zine text-xl tracking-wide text-[#14489B] sm:text-2xl">
+          GENIE ORDER TICKET {ticketNumber}
+        </div>
+        <div className="text-[10px] font-semibold uppercase tracking-widest text-[#14489B]/70">
+          {cart?.restaurant ? `${cart.restaurant.name} · ${cart.restaurant.city}` : 'Awaiting Your Wish'}
+        </div>
+      </div>
+
+      {/* Live Cart Items or Sample Prompt Preview */}
+      {!cart || cart.empty ? (
+        <div className="space-y-2 py-4 text-[11px] leading-relaxed text-[#16243D]">
+          {liveOrder ? (
+            <div className="space-y-1.5 rounded-lg border-[1.5px] border-emerald-600/40 bg-emerald-50 p-2.5 text-emerald-900">
+              <div className="flex items-center gap-1.5 font-bold">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <span>ORDER {liveOrder.status}</span>
+              </div>
+              <p className="text-[11px]">
+                <strong>{liveOrder.order_id}</strong> · {liveOrder.restaurant_name}
+              </p>
+              {liveOrder.eta_remaining_minutes > 0 && (
+                <p className="text-[10px]">ETA ~{liveOrder.eta_remaining_minutes} mins</p>
+              )}
+              <Link href="/orders" className="inline-block font-bold underline">
+                Track Live Delivery →
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-[#14489B]">USER:</div>
+                <p className="italic text-slate-700">
+                  &ldquo;{heroInput.trim() || 'feed me something spicy & veg under ₹300!'}&rdquo;
+                </p>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase text-[#14489B]">GENIE:</div>
+                <p className="text-slate-700">
+                  ✨ Safe options filtered for your diet, allergens &amp; budget appear right here as your locked ticket!
+                </p>
+              </div>
+              <div className="border-t border-dashed border-[#14489B]/30 pt-2 text-[10px] text-[#14489B]/70">
+                <div className="flex justify-between">
+                  <span>1x SAFE DISH PICK</span>
+                  <span>₹240</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>DELIVERY (FREE ≥ ₹399)</span>
+                  <span>₹30</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2.5 py-3 text-[11px]">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+              <Clock className="h-3 w-3" /> ETA {cart.eta_minutes}m
+            </span>
+            <button
+              type="button"
+              onClick={handleClearCart}
+              aria-label="Clear cart"
+              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold text-red-700 hover:bg-red-50"
+            >
+              <Trash2 className="h-3 w-3" /> Clear
+            </button>
+          </div>
+
+          <ul className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
+            {cart.items.map((item) => (
+              <li key={item.dish_id} className="flex items-center justify-between gap-2 border-b border-dotted border-[#14489B]/25 pb-1.5">
+                <div className="min-w-0">
+                  <div className="truncate font-bold text-[#16243D]">
+                    {item.quantity}x {item.name.toUpperCase()}
+                  </div>
+                  <div className="text-[10px] text-[#14489B]/70">
+                    {item.dish_id} · ₹{item.unit_price}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => updateCartQty(item.dish_id, item.quantity - 1)}
+                    aria-label={`Decrease ${item.name}`}
+                    className="flex h-5 w-5 items-center justify-center rounded border border-[#14489B] bg-white text-[#14489B] hover:bg-[#FDB813]/30"
+                  >
+                    <Minus className="h-2.5 w-2.5" />
+                  </button>
+                  <span className="w-4 text-center text-[11px] font-bold">{item.quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => updateCartQty(item.dish_id, item.quantity + 1)}
+                    aria-label={`Increase ${item.name}`}
+                    className="flex h-5 w-5 items-center justify-center rounded border border-[#14489B] bg-white text-[#14489B] hover:bg-[#FDB813]/30"
+                  >
+                    <Plus className="h-2.5 w-2.5" />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="space-y-0.5 border-t border-dashed border-[#14489B]/40 pt-2 text-[11px] text-[#16243D]">
+            <div className="flex justify-between">
+              <span>SUBTOTAL</span>
+              <span>₹{cart.subtotal}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>DELIVERY (FREE ≥ ₹399)</span>
+              <span>{cart.delivery_fee === 0 ? 'FREE' : `₹${cart.delivery_fee}`}</span>
+            </div>
+            <div className="flex justify-between border-t-2 border-[#14489B] pt-1.5 text-sm font-black text-[#14489B]">
+              <span>TOTAL:</span>
+              <span>₹{cart.total}</span>
+            </div>
+            <p className="truncate pt-0.5 text-[10px] text-[#14489B]/75">To: {cart.delivery_address}</p>
+          </div>
+
+          {cart.above_2000 && (
+            <div className="flex items-start gap-1.5 rounded border border-amber-500 bg-amber-50 p-2 text-[10px] text-amber-900">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <span>High-value order (&gt; ₹2,000): second confirmation required.</span>
+            </div>
+          )}
+
+          {!preview ? (
+            <button
+              type="button"
+              onClick={handlePreviewOrder}
+              className="zine-btn-blue font-zine w-full rounded-full py-2 text-xs tracking-wider"
+            >
+              PREVIEW &amp; LOCK TICKET
+            </button>
+          ) : (
+            <div className="space-y-2 rounded-lg border-2 border-emerald-600 bg-emerald-50/90 p-2">
+              <div className="flex items-center justify-between text-[10px] font-bold text-emerald-900">
+                <span>SNAPSHOT LOCKED</span>
+                <span className="truncate pl-2 text-[9px]">{preview.confirmation_id}</span>
+              </div>
+              {preview.requires_high_value_confirm && (
+                <label className="flex cursor-pointer items-start gap-1.5 rounded bg-white p-1.5 text-[10px] text-amber-900 ring-1 ring-amber-400">
+                  <input
+                    type="checkbox"
+                    checked={highValueAck}
+                    onChange={(e) => setHighValueAck(e.target.checked)}
+                    className="mt-0.5 accent-[#14489B]"
+                  />
+                  <span>I explicitly confirm ₹{preview.total} (&gt; ₹2,000).</span>
+                </label>
+              )}
+              <button
+                type="button"
+                onClick={handlePlaceOrder}
+                disabled={placingOrder || (preview.requires_high_value_confirm && !highValueAck)}
+                className="zine-btn-yellow font-zine w-full rounded-full py-2 text-xs tracking-wider disabled:opacity-40"
+              >
+                {placingOrder ? 'PLACING ORDER…' : `CONFIRM & PLACE ORDER (₹${preview.total})`}
+              </button>
+            </div>
+          )}
+
+          {checkoutMsg && (
+            <div className="rounded border border-red-400 bg-red-50 px-2 py-1.5 text-[10px] font-semibold text-red-800">
+              {checkoutMsg}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Order Status + Rubber Stamp + Barcode */}
+      <div className="relative mt-2 border-t-2 border-dashed border-[#14489B]/40 pt-3">
+        <div className="flex items-end justify-between gap-2">
+          <div className="text-[10px] leading-tight">
+            <div className="font-bold uppercase text-[#14489B]">ORDER STATUS:</div>
+            <div className="font-semibold text-slate-700">
+              {liveOrder ? `${liveOrder.status} · MAGIC WOK!` : preview ? 'LOCKED & READY!' : 'COOKING IN THE MAGIC WOK!'}
+            </div>
+          </div>
+
+          {/* Animated Circular Rubber Stamp */}
+          <motion.div
+            key={stampText}
+            initial={{ scale: 2.1, rotate: -26, opacity: 0 }}
+            animate={{ scale: 1, rotate: -12, opacity: 0.92 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 18 }}
+            className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full border-[2.5px] border-double border-[#14489B] bg-[#FAF5EA]/85 text-center shadow-xs"
+          >
+            <span className="font-zine text-[10px] leading-none tracking-wider text-[#14489B]">{stampText}</span>
+            <span className="mt-0.5 text-[7px] font-bold uppercase text-[#14489B]/70">MCP SAFE</span>
+          </motion.div>
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-center gap-2">
+          <ChiliSticker className="h-6 w-6" />
+          <TicketBarcode className="h-8 w-36" />
+          <ChiliSticker className="h-6 w-6" flip />
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-3 py-3 sm:px-4 sm:py-4 lg:grid-cols-12">
-      {/* Left 62% (7/8 cols) — Genie Chat + Tool Trace */}
-      <section className="flex h-[calc(100dvh-7.9rem)] min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-sm sm:h-[calc(100dvh-6.8rem)] lg:h-[calc(100dvh-5.2rem)] lg:col-span-7 xl:col-span-8">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-900/10 bg-slate-50/70 px-3 py-2 sm:px-4 sm:py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C]" />
-            <span className="truncate font-display text-sm font-semibold text-slate-900">Genie Ordering Agent</span>
+    <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-5 xl:gap-7">
+        {/* LEFT COLUMN — SPEAK TO EAT. Hero + Torn Prompt Box + MANIFEST DISH CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+          className="relative lg:col-span-4 xl:pt-3"
+        >
+          <div className="relative inline-block">
+            <h1 className="font-zine zine-hero-text text-[62px] leading-[0.88] tracking-tight sm:text-[76px] xl:text-[84px]">
+              SPEAK
+              <br />
+              TO EAT.
+            </h1>
+
+            {/* Sparkles & Tilted Zine Callouts */}
+            <motion.div
+              animate={{ rotate: [0, 15, 0], scale: [1, 1.1, 1] }}
+              transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute -right-10 -top-2 hidden sm:block"
+            >
+              <SparkleBurst className="h-8 w-8" />
+            </motion.div>
+
+            <div className="mt-2 flex flex-wrap gap-2 sm:absolute sm:-right-28 sm:top-10 sm:mt-0 sm:w-28 sm:flex-col sm:gap-2.5 lg:-right-20 xl:-right-24">
+              <span className="-rotate-3 inline-block font-zine text-xs leading-tight text-[#14489B]">
+                100% AI POWERED
+              </span>
+              <span className="rotate-2 inline-block font-zine text-xs leading-tight text-[#14489B]">
+                NO ENDLESS SCROLLING
+              </span>
+              <span className="-rotate-2 inline-block font-zine text-xs leading-tight text-[#14489B]">
+                JUST CHAT, WE DELIVER
+              </span>
+            </div>
+          </div>
+
+          <p className="font-zine mt-4 max-w-xs text-lg leading-snug tracking-wide text-[#16243D] sm:text-xl">
+            THE AI FOOD-ORDERING REVOLUTION: YOUR WISH IS OUR DISH.
+          </p>
+
+          {/* Torn-paper prompt input */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleHeroManifest();
+            }}
+            className="mt-5 space-y-3"
+          >
+            <div className="zine-torn-box relative -rotate-[0.6deg] rounded-xl p-2.5 transition-transform focus-within:rotate-0">
+              <div className="flex items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleVoice('hero')}
+                  aria-label="Speak craving"
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#14489B] transition ${
+                    listening ? 'bg-red-100 text-red-700' : 'bg-[#FDB813]/25 text-[#14489B] hover:bg-[#FDB813]/50'
+                  }`}
+                >
+                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+                <textarea
+                  id="hero-craving-input"
+                  rows={2}
+                  value={heroInput}
+                  onChange={(e) => setHeroInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleHeroManifest();
+                    }
+                  }}
+                  placeholder='[ "Order something spicy veg under ₹300, no peanuts..." ]'
+                  disabled={!ready || isBusy}
+                  className="w-full resize-none bg-transparent text-sm font-medium text-[#16243D] placeholder:text-[#14489B]/55 outline-none"
+                />
+              </div>
+            </div>
+
+            <motion.button
+              whileHover={{ scale: 1.015 }}
+              whileTap={{ scale: 0.97 }}
+              type="submit"
+              disabled={!ready || isBusy}
+              className="zine-btn-yellow font-zine flex w-full items-center justify-center gap-2 rounded-full py-3 text-base tracking-wider disabled:opacity-50"
+            >
+              <span>{isBusy ? 'MANIFESTING…' : 'MANIFEST DISH'}</span>
+              <Sparkles className="h-4 w-4" strokeWidth={2.6} />
+            </motion.button>
+          </form>
+
+          {/* Weather & Quick Zine Chips */}
+          <div className="mt-4 flex flex-wrap gap-1.5">
             {weather && (
-              <span className="hidden whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 font-mono text-[11px] text-[#EA580C] sm:inline-flex">
+              <span className="inline-flex items-center rounded-full border-[1.5px] border-[#14489B] bg-[#14489B] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#FDB813]">
                 {weather.city} · {weather.weatherLabel}
                 {weather.tempC !== null ? ` ${weather.tempC}°C` : ''}
               </span>
             )}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {messages.length > 0 && (
+            {defaultChips.slice(0, 3).map((chip) => (
               <button
+                key={chip}
                 type="button"
-                onClick={handleNewChat}
-                aria-label="New chat"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                onClick={() => handleSend(chip)}
+                disabled={!ready || isBusy}
+                className="rounded-full border-[1.5px] border-[#14489B] bg-[#FFFDF8] px-2.5 py-1 text-left text-[11px] font-semibold text-[#14489B] shadow-[2px_2px_0_#14489B] transition hover:-translate-y-0.5 hover:bg-[#FDB813]/25 disabled:opacity-40"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">New Chat</span>
+                {chip}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setSpeakReplies((s) => !s)}
-              aria-label="Toggle voice replies"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
-            >
-              {speakReplies ? <Volume2 className="h-3.5 w-3.5 text-[#EA580C]" /> : <VolumeX className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{speakReplies ? 'Voice On' : 'Voice Off'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileCartOpen((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white lg:hidden"
-            >
-              <ShoppingBag className="h-3.5 w-3.5" />
-              Cart ({cart?.items.length ?? 0})
-            </button>
+            ))}
           </div>
-        </div>
+        </motion.div>
 
-        {/* Live SSE Order Push Banner (G3) */}
-        {liveOrder && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-900">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <span className="font-mono font-semibold">{liveOrder.order_id}</span>
-              <span>· {liveOrder.restaurant_name} ·</span>
-              <span className="rounded-full bg-emerald-600 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
-                {liveOrder.status}
-              </span>
-              {liveOrder.eta_remaining_minutes > 0 && (
-                <span className="text-emerald-700">ETA ~{liveOrder.eta_remaining_minutes}m</span>
-              )}
-            </div>
-            <Link href="/orders" className="font-semibold text-emerald-800 underline">
-              Track Live →
-            </Link>
+        {/* CENTER COLUMN — Taped GENIE ORDER TICKET (Live Cart & Checkout Receipt!) */}
+        <motion.div
+          ref={ticketRef}
+          initial={{ opacity: 0, y: 24, rotate: -3 }}
+          animate={{ opacity: 1, y: 0, rotate: -1.6 }}
+          whileHover={{ rotate: 0, y: -3 }}
+          transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.1 }}
+          className="relative mx-auto w-full max-w-sm lg:col-span-4 xl:mt-4"
+        >
+          {/* Masking Tape Corners */}
+          <div className="zine-tape pointer-events-none absolute -right-4 -top-2 z-20 h-6 w-16 rotate-[28deg]" />
+          <div className="zine-tape pointer-events-none absolute -bottom-2 -left-4 z-20 h-6 w-16 rotate-[32deg]" />
+
+          <div className="zine-receipt rounded-sm px-5 py-6">{renderOrderTicketBody()}</div>
+        </motion.div>
+
+        {/* RIGHT COLUMN — Live Interactive Genie Chat Phone Mockup + Floating Food Stickers + 01/02/03 */}
+        <div className="relative lg:col-span-4">
+          {/* Floating Risograph Food Stickers */}
+          <div className="pointer-events-none absolute -left-8 top-6 z-0 hidden xl:block">
+            <RamenSticker />
           </div>
-        )}
+          <div className="pointer-events-none absolute -right-5 top-4 z-0 hidden xl:block">
+            <PizzaSticker />
+          </div>
+          <div className="pointer-events-none absolute -left-7 bottom-24 z-0 hidden xl:block">
+            <BobaSticker />
+          </div>
+          <div className="pointer-events-none absolute -right-4 bottom-28 z-0 hidden xl:block">
+            <DumplingSticker />
+          </div>
 
-        {/* Chat Stream */}
-        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-          {messages.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-5">
-              <h2 className="font-display text-base font-semibold text-slate-900">
-                Ask Twiggy Genie in English or Hinglish
-              </h2>
-              <p className="mt-1 text-xs text-slate-600">
-                Every search, menu check, and cart add runs through the same authenticated MCP tools with code-enforced
-                diet, allergen, injection-sanitization, and snapshot-locked confirmation guardrails.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {defaultChips.map((chip) => (
+          {/* Interactive Phone Frame */}
+          <motion.section
+            initial={{ opacity: 0, y: 28, rotate: 2.5 }}
+            animate={{ opacity: 1, y: 0, rotate: 0.8 }}
+            transition={{ type: 'spring', stiffness: 180, damping: 22, delay: 0.16 }}
+            className="relative z-10 mx-auto flex h-[500px] w-full max-w-[390px] flex-col overflow-hidden rounded-[28px] border-[4px] border-[#14489B] bg-[#FFFDF8] shadow-[6px_6px_0_rgba(20,72,155,0.28)] sm:h-[520px]"
+          >
+            {/* Phone Notch & App Header */}
+            <div className="flex shrink-0 flex-col border-b-2 border-[#14489B]/15 bg-[#14489B] px-3.5 pb-2.5 pt-2 text-white">
+              <div className="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-white/30" />
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-zine truncate text-sm tracking-wide text-[#FDB813]">
+                    TWIGGY GENIE · LIVE CHAT
+                  </div>
+                  <div className="font-mono text-[9px] text-white/75">MCP Guardrails Armed</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {messages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleNewChat}
+                      aria-label="New chat"
+                      className="rounded-full bg-white/15 p-1.5 text-white hover:bg-white/25"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <button
-                    key={chip}
                     type="button"
-                    onClick={() => handleSend(chip)}
-                    className="rounded-xl border border-orange-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-[#EA580C] hover:bg-orange-50/50"
+                    onClick={() => setSpeakReplies((s) => !s)}
+                    aria-label="Toggle voice replies"
+                    className="rounded-full bg-white/15 p-1.5 text-white hover:bg-white/25"
                   >
-                    {chip}
+                    {speakReplies ? (
+                      <Volume2 className="h-3.5 w-3.5 text-[#FDB813]" />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5" />
+                    )}
                   </button>
-                ))}
+                </div>
               </div>
             </div>
-          )}
 
-          {messages.map((m) => (
-            <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-              <span className="mb-1 font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                {m.role === 'user' ? 'You' : 'Genie · MCP'}
-              </span>
-              <div
-                className={`max-w-[92%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                  m.role === 'user'
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-900/10 bg-white text-slate-800 shadow-xs'
-                }`}
-              >
-                {m.parts.map((part, idx) => {
-                  if (part.type === 'text') {
-                    return m.role === 'user' ? (
-                      <div key={idx} className="whitespace-pre-wrap">
-                        {part.text}
-                      </div>
-                    ) : (
-                      <FormattedText key={idx} text={part.text} />
-                    );
-                  }
-                  if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
-                    const toolPart = part as unknown as ToolPartLike;
-                    const toolOut = toolPart.output as { confirmation_id?: string; total?: number } | undefined;
-                    const showInlineConfirm =
-                      part.type === 'tool-preview_order' &&
-                      preview &&
-                      toolOut?.confirmation_id === preview.confirmation_id &&
-                      !liveOrder;
-                    return (
-                      <div key={idx}>
-                        <ToolTraceCard part={toolPart} />
-                        {showInlineConfirm && (
-                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
-                            <span className="font-medium text-emerald-900">
-                              Ready to place · ₹{preview.total} ({preview.eta_minutes}m ETA)
-                            </span>
-                            {!preview.requires_high_value_confirm && (
-                              <button
-                                type="button"
-                                onClick={handlePlaceOrder}
-                                disabled={placingOrder}
-                                className="rounded-lg bg-[#EA580C] px-3 py-1 font-semibold text-white hover:bg-orange-700 disabled:opacity-40"
-                              >
-                                {placingOrder ? 'Placing Order…' : 'Confirm & Place Order'}
-                              </button>
+            {/* Live Order SSE Banner inside Phone */}
+            {liveOrder && (
+              <div className="flex items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] text-emerald-900">
+                <span className="truncate font-mono font-bold">
+                  {liveOrder.order_id} · {liveOrder.status}
+                  {liveOrder.eta_remaining_minutes > 0 ? ` · ~${liveOrder.eta_remaining_minutes}m` : ''}
+                </span>
+                <Link href="/orders" className="shrink-0 font-bold underline">
+                  Track →
+                </Link>
+              </div>
+            )}
+
+            {/* Chat Messages Stream */}
+            <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-[#FAF5EA]/70 px-3 py-3">
+              {messages.length === 0 && (
+                <div className="rounded-2xl border-2 border-dashed border-[#14489B]/30 bg-white/90 p-3.5 text-center text-xs text-slate-600">
+                  <Sparkles className="mx-auto mb-1.5 h-5 w-5 text-[#FDB813]" />
+                  <p className="font-bold text-[#14489B]">Ready to manifest your dish!</p>
+                  <p className="mt-0.5 text-[11px]">
+                    Type your craving on the left or below — every search, allergen check &amp; order runs live over MCP.
+                  </p>
+                </div>
+              )}
+
+              {messages.map((m) => (
+                <motion.div
+                  key={m.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
+                >
+                  <span className="mb-0.5 font-mono text-[9px] font-bold uppercase text-[#14489B]/60">
+                    {m.role === 'user' ? 'You' : 'Genie · MCP'}
+                  </span>
+                  <div
+                    className={`max-w-[92%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                      m.role === 'user'
+                        ? 'bg-[#14489B] text-white shadow-[2px_2px_0_rgba(253,184,19,0.65)]'
+                        : 'border-[1.5px] border-[#14489B]/25 bg-white text-[#16243D] shadow-xs'
+                    }`}
+                  >
+                    {m.parts.map((part, idx) => {
+                      if (part.type === 'text') {
+                        return m.role === 'user' ? (
+                          <div key={idx} className="whitespace-pre-wrap">
+                            {part.text}
+                          </div>
+                        ) : (
+                          <FormattedText key={idx} text={part.text} />
+                        );
+                      }
+                      if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
+                        const toolPart = part as unknown as ToolPartLike;
+                        const toolOut = toolPart.output as { confirmation_id?: string; total?: number } | undefined;
+                        const showInlineConfirm =
+                          part.type === 'tool-preview_order' &&
+                          preview &&
+                          toolOut?.confirmation_id === preview.confirmation_id &&
+                          !liveOrder;
+                        return (
+                          <div key={idx}>
+                            <ToolTraceCard part={toolPart} />
+                            {showInlineConfirm && (
+                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border-2 border-emerald-600 bg-emerald-50 px-2 py-1.5 text-[10px]">
+                                <span className="font-bold text-emerald-900">
+                                  ₹{preview.total} · {preview.eta_minutes}m ETA
+                                </span>
+                                {!preview.requires_high_value_confirm && (
+                                  <button
+                                    type="button"
+                                    onClick={handlePlaceOrder}
+                                    disabled={placingOrder}
+                                    className="zine-btn-yellow font-zine rounded-full px-2.5 py-0.5 text-[10px] tracking-wide disabled:opacity-40"
+                                  >
+                                    {placingOrder ? 'Placing…' : 'Confirm & Place'}
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
-                        )}
-                      </div>
-                    );
-                  }
-                  return null;
-                })}
-              </div>
-            </div>
-          ))}
+                        );
+                      }
+                      return null;
+                    })}
+                  </div>
+                </motion.div>
+              ))}
 
-          {isBusy && (
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#EA580C]" />
-              <span>Genie is running MCP tools…</span>
-            </div>
-          )}
+              {isBusy && (
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-[#14489B]">
+                  <span className="h-2 w-2 animate-bounce rounded-full bg-[#FDB813]" />
+                  <span>Genie is cooking up safe options…</span>
+                </div>
+              )}
 
-          {error && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-              <span>{error.message || 'Temporary model error. Click Retry to continue.'}</span>
+              {error && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-2.5 py-2 text-[11px] text-red-800">
+                  <span className="truncate">{error.message || 'Temporary model error.'}</span>
+                  <button
+                    type="button"
+                    onClick={() => regenerate()}
+                    className="shrink-0 rounded-full bg-red-700 px-2 py-0.5 font-bold text-white"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Phone Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSend();
+              }}
+              className="flex shrink-0 items-center gap-1.5 border-t-2 border-[#14489B]/15 bg-white px-2.5 py-2"
+            >
               <button
                 type="button"
-                onClick={() => regenerate()}
-                className="rounded-lg bg-red-700 px-2.5 py-1 font-semibold text-white hover:bg-red-800"
+                onClick={() => toggleVoice('chat')}
+                aria-label="Voice input"
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#14489B] ${
+                  listening ? 'bg-red-100 text-red-700' : 'bg-[#FAF5EA] text-[#14489B]'
+                }`}
               >
-                Retry
+                {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
               </button>
-            </div>
-          )}
-        </div>
+              <input
+                id="genie-chat-input"
+                name="message"
+                aria-label="Message Twiggy Genie"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={ready ? 'Send message or "yes"...' : 'Starting...'}
+                disabled={!ready || isBusy}
+                className="h-8 flex-1 rounded-full border-[1.5px] border-[#14489B]/30 bg-[#FAF5EA] px-3 text-xs outline-none focus:border-[#14489B] focus:bg-white"
+              />
+              <button
+                type="submit"
+                aria-label="Send message"
+                disabled={!ready || isBusy || !input.trim()}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#14489B] text-[#FDB813] transition hover:bg-[#0E3575] disabled:opacity-40"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          </motion.section>
 
-        {/* Sticky Composer */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSend();
-          }}
-          className="flex items-center gap-2 border-t border-slate-900/10 bg-white px-3 py-3"
-        >
-          <button
-            type="button"
-            onClick={toggleVoice}
-            aria-label="Voice input"
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
-              listening
-                ? 'border-red-500 bg-red-50 text-red-600'
-                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-          </button>
-          <input
-            id="genie-chat-input"
-            name="message"
-            aria-label="Message Twiggy Genie"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={ready ? 'Ask in English or Hinglish (e.g. "make it two", "no peanuts")...' : 'Initializing session...'}
-            disabled={!ready || isBusy}
-            className="h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm outline-none transition focus:border-[#EA580C] focus:bg-white"
-          />
-          <button
-            type="submit"
-            aria-label="Send message"
-            disabled={!ready || isBusy || !input.trim()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 text-sm font-medium text-white shadow-xs transition hover:bg-orange-700 disabled:opacity-40"
-          >
-            <Send className="h-4 w-4" />
-            <span className="hidden sm:inline">Send</span>
-          </button>
-        </form>
-      </section>
-
-      {/* Right 38% (5/4 cols) — Sticky Live Cart & Snapshot-Locked Checkout (slide-over sheet on mobile) */}
-      {mobileCartOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
-          onClick={() => setMobileCartOpen(false)}
-        />
-      )}
-      <aside
-        className={`${
-          mobileCartOpen ? 'fixed inset-x-3 bottom-3 top-20 z-50 overflow-y-auto' : 'hidden lg:block'
-        } h-fit max-h-[calc(100dvh-6rem)] rounded-2xl border border-slate-900/10 bg-white p-4 shadow-lg lg:sticky lg:top-20 lg:col-span-5 lg:shadow-sm xl:col-span-4`}
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="font-display text-sm font-bold text-slate-900">Live Cart & Checkout</h2>
-            <p className="text-[11px] text-slate-500">
-              {cart?.restaurant ? `${cart.restaurant.name} · ${cart.restaurant.city}` : 'No restaurant selected'}
-            </p>
+          {/* 01 / 02 / 03 Zine Steps Strip */}
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {[
+              { num: '01 /', title: 'SPEAK YOUR CRAVING', sub: 'Voice or text', bg: 'bg-[#FFFDF8]' },
+              { num: '02 /', title: 'GENIE AI CURATES', sub: 'Safe local match', bg: 'bg-[#FDB813]/85' },
+              { num: '03 /', title: 'DISPATCH IN 20 MIN', sub: 'Live SSE tracking', bg: 'bg-[#FFFDF8]' },
+            ].map((step) => (
+              <div
+                key={step.num}
+                className={`${step.bg} rounded-lg border-2 border-[#14489B] p-2 shadow-[2.5px_2.5px_0_#14489B]`}
+              >
+                <div className="font-zine text-sm text-[#14489B]">{step.num}</div>
+                <div className="font-zine text-[11px] leading-tight text-[#14489B]">{step.title}</div>
+                <div className="mt-0.5 text-[9px] font-semibold text-[#16243D]/75">{step.sub}</div>
+              </div>
+            ))}
           </div>
-          <div className="flex items-center gap-1.5">
-            {cart && !cart.empty && (
-              <>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] text-emerald-700">
-                  <Clock className="h-3 w-3" />
-                  {cart.eta_minutes}m
+        </div>
+      </div>
+
+      {/* Animated Mobile Cart Ticket Drawer */}
+      <AnimatePresence>
+        {mobileCartOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 bg-[#0E3575]/45 backdrop-blur-[2px]"
+              onClick={() => setMobileCartOpen(false)}
+            />
+            <motion.aside
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+              className="fixed inset-x-3 bottom-3 z-50 max-h-[82dvh] overflow-y-auto rounded-2xl border-[3px] border-[#14489B] bg-[#FFFDF8] p-4 shadow-2xl"
+            >
+              <div className="mb-3 flex items-center justify-between border-b border-[#14489B]/20 pb-2">
+                <span className="inline-flex items-center gap-1.5 font-zine text-lg text-[#14489B]">
+                  <ShoppingBag className="h-4 w-4" /> ORDER TICKET
                 </span>
                 <button
                   type="button"
-                  onClick={handleClearCart}
-                  aria-label="Clear cart"
-                  className="rounded-lg p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  onClick={() => setMobileCartOpen(false)}
+                  aria-label="Close cart drawer"
+                  className="rounded-full border border-[#14489B] p-1 text-[#14489B]"
                 >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => setMobileCartOpen(false)}
-              aria-label="Close cart drawer"
-              className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {!cart || cart.empty ? (
-          <div className="py-10 text-center text-xs text-slate-500">
-            <ShoppingBag className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-            Your cart is empty. Ask Genie to find dishes safely filtered for your profile.
-          </div>
-        ) : (
-          <div className="mt-3 space-y-3">
-            <ul className="max-h-60 space-y-2 overflow-y-auto pr-1">
-              {cart.items.map((item) => (
-                <li key={item.dish_id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-slate-900">{item.name}</p>
-                    <p className="font-mono text-[11px] text-slate-500">
-                      {item.dish_id} · ₹{item.unit_price}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => updateCartQty(item.dish_id, item.quantity - 1)}
-                      aria-label={`Decrease ${item.name}`}
-                      className="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                    >
-                      <Minus className="h-3 w-3" />
-                    </button>
-                    <span className="w-5 text-center font-mono text-xs font-semibold">{item.quantity}</span>
-                    <button
-                      type="button"
-                      onClick={() => updateCartQty(item.dish_id, item.quantity + 1)}
-                      aria-label={`Increase ${item.name}`}
-                      className="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                    >
-                      <Plus className="h-3 w-3" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="space-y-1 border-t border-slate-100 pt-3 text-xs">
-              <div className="flex justify-between text-slate-600">
-                <span>Subtotal</span>
-                <span className="font-mono">₹{cart.subtotal}</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Delivery (free ≥ ₹399)</span>
-                <span className="font-mono">{cart.delivery_fee === 0 ? 'FREE' : `₹${cart.delivery_fee}`}</span>
-              </div>
-              <div className="flex justify-between pt-1 text-sm font-bold text-slate-900">
-                <span>Total</span>
-                <span className="font-mono">₹{cart.total}</span>
-              </div>
-              <p className="pt-1 text-[11px] text-slate-500">Deliver to: {cart.delivery_address}</p>
-            </div>
-
-            {cart.above_2000 && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <span>High-value guardrail (&gt; ₹2,000): requires a second explicit confirmation before placing.</span>
-              </div>
-            )}
-
-            {!preview ? (
-              <button
-                type="button"
-                onClick={handlePreviewOrder}
-                className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
-              >
-                Preview & Lock Cart Snapshot
-              </button>
-            ) : (
-              <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-emerald-900">Snapshot Locked</span>
-                  <span className="font-mono text-[10px] text-emerald-700">{preview.confirmation_id}</span>
-                </div>
-                {preview.requires_high_value_confirm && (
-                  <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-white p-2 text-[11px] text-amber-900 ring-1 ring-amber-300">
-                    <input
-                      type="checkbox"
-                      checked={highValueAck}
-                      onChange={(e) => setHighValueAck(e.target.checked)}
-                      className="mt-0.5 accent-[#EA580C]"
-                    />
-                    <span>I explicitly confirm placing this high-value order of ₹{preview.total} (&gt; ₹2,000).</span>
-                  </label>
-                )}
-                <button
-                  type="button"
-                  onClick={handlePlaceOrder}
-                  disabled={placingOrder || (preview.requires_high_value_confirm && !highValueAck)}
-                  className="w-full rounded-xl bg-[#EA580C] py-2.5 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:opacity-40"
-                >
-                  {placingOrder ? 'Placing Order…' : `Confirm & Place Order (₹${preview.total})`}
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            )}
-
-            {checkoutMsg && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{checkoutMsg}</div>
-            )}
-          </div>
+              {renderOrderTicketBody()}
+            </motion.aside>
+          </>
         )}
-      </aside>
+      </AnimatePresence>
     </div>
   );
 }

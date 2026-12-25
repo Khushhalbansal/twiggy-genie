@@ -1,31 +1,183 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafafa;
-  --foreground: #0f172a;
-  --primary: #ea580c;
+  --zine-yellow: #fdb813;
+  --zine-yellow-deep: #f2a200;
+  --zine-blue: #14489b;
+  --zine-blue-dark: #0e3575;
+  --zine-paper: #faf5ea;
+  --zine-receipt: #fffdf8;
+  --background: #fdb813;
+  --foreground: #14489b;
+  --primary: #14489b;
   --emerald: #059669;
-  --crimson: #ba1a1a;
+  --crimson: #b91c1c;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
-  --font-display: var(--font-jakarta);
+  --color-zine-yellow: var(--zine-yellow);
+  --color-zine-blue: var(--zine-blue);
+  --color-zine-paper: var(--zine-paper);
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-anton);
   --font-mono: var(--font-jetbrains);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  background: var(--zine-yellow);
+  color: #16243d;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
 }
 
-h1, h2, h3, .font-display {
-  font-family: var(--font-jakarta), var(--font-inter), sans-serif;
+.font-zine {
+  font-family: var(--font-anton), Impact, 'Arial Narrow', sans-serif;
+  letter-spacing: 0.015em;
+}
+
+.font-display {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
 }
 
 code, pre, .font-mono {
   font-family: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+/* Warm speckled cream risograph paper background */
+.zine-paper {
+  background-color: var(--zine-paper);
+  background-image:
+    radial-gradient(rgba(20, 72, 155, 0.07) 1px, transparent 1px),
+    radial-gradient(rgba(253, 184, 19, 0.09) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.zine-shadow {
+  box-shadow: 4px 4px 0 var(--zine-blue);
+}
+
+.zine-shadow-sm {
+  box-shadow: 2.5px 2.5px 0 var(--zine-blue);
+}
+
+.zine-shadow-yellow {
+  box-shadow: 4px 4px 0 var(--zine-yellow);
+}
+
+.zine-btn-yellow {
+  background: var(--zine-yellow);
+  color: var(--zine-blue-dark);
+  border: 2.5px solid var(--zine-blue);
+  box-shadow: 4px 4px 0 var(--zine-blue);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.zine-btn-yellow:hover:not(:disabled) {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5.5px 5.5px 0 var(--zine-blue);
+  background: #ffca38;
+}
+
+.zine-btn-yellow:active:not(:disabled) {
+  transform: translate(2.5px, 2.5px);
+  box-shadow: 1.5px 1.5px 0 var(--zine-blue);
+}
+
+.zine-btn-blue {
+  background: var(--zine-blue);
+  color: #ffffff;
+  border: 2px solid var(--zine-blue-dark);
+  box-shadow: 3px 3px 0 rgba(14, 53, 117, 0.35);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.zine-btn-blue:hover:not(:disabled) {
+  background: var(--zine-blue-dark);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 rgba(14, 53, 117, 0.4);
+}
+
+.zine-btn-blue:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 rgba(14, 53, 117, 0.3);
+}
+
+/* Serrated zigzag receipt edges */
+.zine-receipt {
+  position: relative;
+  background: var(--zine-receipt);
+  filter: drop-shadow(0 8px 18px rgba(20, 72, 155, 0.14));
+}
+
+.zine-receipt::before,
+.zine-receipt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  pointer-events: none;
+  background-size: 16px 10px;
+  background-repeat: repeat-x;
+}
+
+.zine-receipt::before {
+  top: -10px;
+  background-image: linear-gradient(135deg, transparent 50%, var(--zine-receipt) 50%),
+    linear-gradient(225deg, transparent 50%, var(--zine-receipt) 50%);
+}
+
+.zine-receipt::after {
+  bottom: -10px;
+  background-image: linear-gradient(45deg, var(--zine-receipt) 50%, transparent 50%),
+    linear-gradient(315deg, var(--zine-receipt) 50%, transparent 50%);
+}
+
+/* Translucent masking tape strip */
+.zine-tape {
+  background: rgba(235, 224, 196, 0.82);
+  border: 1px solid rgba(180, 165, 130, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(1px);
+}
+
+/* Risograph headline ink texture feel */
+.zine-hero-text {
+  color: var(--zine-blue);
+  text-shadow: 3px 3px 0 rgba(253, 184, 19, 0.55);
+}
+
+/* Infinite marquee ticker */
+@keyframes zine-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.zine-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: zine-scroll 28s linear infinite;
+}
+
+.zine-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Torn-paper input silhouette */
+.zine-torn-box {
+  background: #fffdf8;
+  border: 2px solid var(--zine-blue);
+  box-shadow: 4px 4px 0 rgba(20, 72, 155, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zine-marquee-track {
+    animation: none;
+  }
 }

@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Show, SignInButton, UserButton } from '@clerk/nextjs';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, ShieldCheck, ShoppingCart } from 'lucide-react';
 import { TwiggyLogo } from './TwiggyLogo';
 
 interface ProfileChip {
@@ -15,20 +15,22 @@ interface ProfileChip {
 }
 
 const NAV_LINKS = [
-  { href: '/', label: 'Genie Chat' },
-  { href: '/orders', label: 'Orders' },
-  { href: '/evals', label: 'Evals' },
-  { href: '/profile', label: 'Profile & MCP' },
-  { href: '/group/new', label: 'Group Order' },
+  { href: '/', label: 'GENIE CHAT' },
+  { href: '/orders', label: 'ORDERS' },
+  { href: '/evals', label: 'EVALS' },
+  { href: '/profile', label: 'PROFILE & MCP' },
+  { href: '/group/new', label: 'GROUP ORDER' },
 ];
 
 export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [profile, setProfile] = useState<ProfileChip | null>(null);
+  const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
     let active = true;
-    const load = () => {
+    const loadProfile = () => {
       fetch('/api/profile')
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -36,62 +38,103 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
         })
         .catch(() => undefined);
     };
-    load();
-    const handler = () => load();
-    window.addEventListener('twiggy:profile-updated', handler);
+    const loadCartCount = () => {
+      fetch('/api/cart')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!active || !d) return;
+          const totalQty = Array.isArray(d.items)
+            ? d.items.reduce((s: number, i: { quantity?: number }) => s + (i.quantity ?? 1), 0)
+            : 0;
+          setCartCount(totalQty);
+        })
+        .catch(() => undefined);
+    };
+    loadProfile();
+    loadCartCount();
+    const onCartEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ count?: number }>).detail;
+      if (typeof detail?.count === 'number') setCartCount(detail.count);
+      else loadCartCount();
+    };
+    window.addEventListener('twiggy:profile-updated', loadProfile);
+    window.addEventListener('twiggy:cart-updated', onCartEvent);
     return () => {
       active = false;
-      window.removeEventListener('twiggy:profile-updated', handler);
+      window.removeEventListener('twiggy:profile-updated', loadProfile);
+      window.removeEventListener('twiggy:cart-updated', onCartEvent);
     };
   }, [pathname]);
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-slate-900/10 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link href="/" className="flex shrink-0 items-center gap-2 font-display text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-            <TwiggyLogo className="h-7 w-7 shrink-0 drop-shadow-xs sm:h-8 sm:w-8" />
-            <span>Twiggy Genie</span>
-          </Link>
+  const handleTryChat = () => {
+    if (pathname === '/') {
+      const el = document.getElementById('hero-craving-input') ?? document.getElementById('genie-chat-input');
+      el?.focus();
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      router.push('/');
+    }
+  };
 
-          {profile && (
-            <Link
-              href="/profile"
-              className="hidden items-center gap-1.5 rounded-full border border-emerald-600/20 bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-800 lg:inline-flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              <span>
-                {profile.city} · {profile.diet}
-                {profile.allergens.length > 0 ? ` · No ${profile.allergens.join(', ')}` : ''} · ₹{profile.default_budget}
-              </span>
-            </Link>
-          )}
+  const handleCartClick = () => {
+    if (pathname === '/') {
+      window.dispatchEvent(new Event('twiggy:open-cart'));
+    } else {
+      router.push('/');
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-40 shrink-0 border-b-[2.5px] border-[#14489B] bg-[#FAF5EA]/95 backdrop-blur">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Link href="/" className="group flex shrink-0 items-center gap-2">
+            <TwiggyLogo className="h-9 w-9 shrink-0 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105 sm:h-10 sm:w-10" />
+            <div className="font-zine leading-[0.95] text-[#14489B]">
+              <div className="text-sm sm:text-base">TWIGGY</div>
+              <div className="text-sm sm:text-base">GENIE AI</div>
+            </div>
+          </Link>
         </div>
 
-        <nav className="hidden items-center gap-1 sm:flex" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-4 lg:flex" aria-label="Primary navigation">
           {NAV_LINKS.map((item) => {
             const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href.replace('/new', ''));
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                  active
-                    ? 'bg-orange-50 text-[#EA580C] ring-1 ring-orange-200'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                className={`font-zine relative whitespace-nowrap text-sm tracking-wide transition-colors ${
+                  active ? 'text-[#0E3575]' : 'text-[#14489B]/80 hover:text-[#14489B]'
                 }`}
               >
                 {item.label}
+                {active && (
+                  <span className="absolute -bottom-1 left-0 right-0 h-[3px] rounded-full bg-[#FDB813]" />
+                )}
               </Link>
             );
           })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-700 md:inline-flex">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            MCP /mcp
-          </span>
+          <button
+            type="button"
+            onClick={handleTryChat}
+            className="zine-btn-yellow font-zine hidden items-center gap-1 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs tracking-wide sm:inline-flex"
+          >
+            TRY CHAT ORDER
+            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.8} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCartClick}
+            className="zine-btn-blue font-zine inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs tracking-wide"
+          >
+            <ShoppingCart className="h-3.5 w-3.5" strokeWidth={2.5} />
+            CART ({cartCount})
+          </button>
 
           {clerkEnabled ? (
             <>
@@ -102,52 +145,53 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
                 <SignInButton mode="modal">
                   <button
                     type="button"
-                    className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800 sm:px-3 sm:py-1.5"
+                    className="rounded-full border-2 border-[#14489B] bg-[#FFFDF8] px-2.5 py-1 font-mono text-[11px] font-bold text-[#14489B] transition hover:bg-[#FDB813]/25"
                   >
                     Sign in
                   </button>
                 </SignInButton>
               </Show>
             </>
-          ) : (
-            <Link
-              href="/profile"
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-[11px] text-slate-700 hover:bg-slate-50"
-            >
-              Session Active
-            </Link>
-          )}
+          ) : null}
         </div>
       </div>
 
-      {/* Compact mobile nav strip without overflow clipping */}
-      <nav className="flex items-center justify-between border-t border-slate-100 px-2 py-1 sm:hidden" aria-label="Mobile navigation">
+      {/* Compact mobile nav strip */}
+      <nav
+        className="flex items-center justify-between border-t border-[#14489B]/20 bg-[#FAF5EA] px-2 py-1 lg:hidden"
+        aria-label="Mobile navigation"
+      >
         {NAV_LINKS.map((item) => {
           const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href.replace('/new', ''));
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`rounded-md px-2 py-1 text-[11px] font-medium ${
-                active ? 'bg-orange-50 text-[#EA580C]' : 'text-slate-600'
+              className={`font-zine rounded-full px-2 py-0.5 text-[11px] tracking-wide ${
+                active ? 'bg-[#FDB813] text-[#14489B]' : 'text-[#14489B]/80'
               }`}
             >
-              {item.label.replace(' & MCP', '').replace(' Order', '')}
+              {item.label.replace(' & MCP', '').replace(' ORDER', '')}
             </Link>
           );
         })}
       </nav>
+
+      {/* Active Safety Guardrail Strip */}
       {profile && (
         <Link
           href="/profile"
-          className="flex items-center justify-between border-t border-emerald-600/10 bg-emerald-50/70 px-3 py-1 font-mono text-[10px] text-emerald-800 lg:hidden"
+          className="flex items-center justify-between border-t border-[#14489B]/15 bg-[#FDB813]/20 px-3 py-1 font-mono text-[10px] font-medium text-[#14489B] sm:px-5"
         >
-          <span className="inline-flex items-center gap-1 truncate">
-            <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600" />
-            {profile.city} · {profile.diet}
-            {profile.allergens.length > 0 ? ` · No ${profile.allergens.join(', ')}` : ''} · ₹{profile.default_budget}
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-700" />
+            <span>
+              ACTIVE GUARDRAILS: {profile.city.toUpperCase()} · {profile.diet.toUpperCase()}
+              {profile.allergens.length > 0 ? ` · NO ${profile.allergens.join(', ').toUpperCase()}` : ''} · ₹
+              {profile.default_budget}
+            </span>
           </span>
-          <span className="shrink-0 font-semibold text-emerald-700">Edit →</span>
+          <span className="shrink-0 font-bold underline">Edit →</span>
         </Link>
       )}
     </header>
