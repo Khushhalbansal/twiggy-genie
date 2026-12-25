@@ -925,6 +925,15 @@ export function GenieWorkspace() {
               </button>
             ))}
           </div>
+
+          {/* Retention Trust Strip */}
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] font-bold uppercase tracking-wide text-[#14489B]/80">
+            <span>⚡ 120 Local Kitchens</span>
+            <span>·</span>
+            <span>🔒 Allergen Shield</span>
+            <span>·</span>
+            <span>🌶 English &amp; Hinglish</span>
+          </div>
         </motion.div>
 
         {/* CENTER COLUMN — Taped GENIE ORDER TICKET (Live Cart & Checkout Receipt!) */}
@@ -959,25 +968,25 @@ export function GenieWorkspace() {
             aria-hidden="true"
           />
 
-          {/* Compact Non-Clipping Sticker Collage Framing the Phone */}
-          <div className="relative px-0 sm:px-8 xl:px-10">
-            <div className="pointer-events-none absolute left-0 top-10 z-20 hidden sm:block">
-              <RamenSticker className="h-16 w-16" />
+          {/* Compact Non-Clipping Nano Banana Illustrated Sticker Collage Framing the Phone */}
+          <div className="relative px-0 sm:px-10 xl:px-14">
+            <div className="pointer-events-none absolute -left-2 top-6 z-20 hidden sm:block">
+              <RamenSticker className="h-24 w-24" />
             </div>
-            <div className="pointer-events-none absolute -left-1 top-36 z-20 hidden sm:block">
-              <TacoSticker className="h-12 w-16" />
+            <div className="pointer-events-none absolute -left-3 top-36 z-20 hidden sm:block">
+              <TacoSticker className="h-20 w-24" />
             </div>
-            <div className="pointer-events-none absolute bottom-8 left-1 z-20 hidden sm:block">
-              <BobaSticker className="h-16 w-14" />
+            <div className="pointer-events-none absolute bottom-4 -left-1 z-20 hidden sm:block">
+              <BobaSticker className="h-24 w-20" />
             </div>
-            <div className="pointer-events-none absolute right-0 top-6 z-20 hidden sm:block">
-              <BurgerSticker className="h-16 w-16" />
+            <div className="pointer-events-none absolute -right-2 top-2 z-20 hidden sm:block">
+              <BurgerSticker className="h-24 w-24" />
             </div>
-            <div className="pointer-events-none absolute right-0 top-36 z-20 hidden sm:block">
-              <PizzaSticker className="h-16 w-16" />
+            <div className="pointer-events-none absolute -right-2 top-32 z-20 hidden sm:block">
+              <PizzaSticker className="h-24 w-24" />
             </div>
-            <div className="pointer-events-none absolute bottom-10 right-0 z-20 hidden sm:block">
-              <DumplingSticker className="h-14 w-18" />
+            <div className="pointer-events-none absolute bottom-4 -right-2 z-20 hidden sm:block">
+              <DumplingSticker className="h-22 w-24" />
             </div>
 
             {/* Interactive Phone Frame */}
