@@ -26,12 +26,16 @@ export function isClerkConfigured(): boolean {
   );
 }
 
-function extractBearer(req: Request): string | null {
+function extractHeaderBearer(req: Request): string | null {
   const header = req.headers.get('authorization') ?? req.headers.get('Authorization');
   if (header?.toLowerCase().startsWith('bearer ')) {
     const token = header.slice(7).trim();
     if (token) return token;
   }
+  return null;
+}
+
+function extractCookieBearer(req: Request): string | null {
   const cookieHeader = req.headers.get('cookie');
   if (cookieHeader) {
     const match = cookieHeader.match(/(?:^|;\s*)twiggy_token=([^;]+)/);
@@ -40,66 +44,71 @@ function extractBearer(req: Request): string | null {
   return null;
 }
 
-/** Resolves authenticated user profile from Bearer token (MCP / eval / demo cookie) OR Clerk session. */
+async function resolveBearerToken(token: string): Promise<ProfileRecord | null> {
+  const db = getSupabaseAdmin();
+  const tokenHash = hashBearerToken(token);
+  const { data, error } = await db
+    .from('api_tokens')
+    .select('expires_at, profiles(*)')
+    .eq('token_hash', tokenHash)
+    .maybeSingle();
+
+  if (error || !data || !data.profiles) return null;
+  if (new Date(data.expires_at).getTime() < Date.now()) return null;
+  return data.profiles as unknown as ProfileRecord;
+}
+
+/** Resolves authenticated user profile: Authorization header -> Clerk session -> guest cookie. */
 export async function resolveAuthContext(req: Request): Promise<ProfileRecord | null> {
   const db = getSupabaseAdmin();
-  const bearer = extractBearer(req);
-
-  if (bearer) {
-    const tokenHash = hashBearerToken(bearer);
-    const { data, error } = await db
-      .from('api_tokens')
-      .select('expires_at, profiles(*)')
-      .eq('token_hash', tokenHash)
-      .maybeSingle();
-
-    if (error || !data || !data.profiles) return null;
-    if (new Date(data.expires_at).getTime() < Date.now()) return null;
-    return data.profiles as unknown as ProfileRecord;
-  }
+  const headerBearer = extractHeaderBearer(req);
+  if (headerBearer) return resolveBearerToken(headerBearer);
 
   if (isClerkConfigured()) {
     try {
       const { userId } = await auth();
-      if (!userId) return null;
+      if (userId) {
+        const { data: existing } = await db
+          .from('profiles')
+          .select('*')
+          .eq('clerk_user_id', userId)
+          .maybeSingle();
+        if (existing) return existing as ProfileRecord;
 
-      const { data: existing } = await db
-        .from('profiles')
-        .select('*')
-        .eq('clerk_user_id', userId)
-        .maybeSingle();
-      if (existing) return existing as ProfileRecord;
+        const user = await currentUser();
+        const email = user?.emailAddresses?.[0]?.emailAddress ?? null;
+        const displayName =
+          [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || email || 'Twiggy User';
+        const centroid = getCityCentroid('Bengaluru');
 
-      const user = await currentUser();
-      const email = user?.emailAddresses?.[0]?.emailAddress ?? null;
-      const displayName =
-        [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || email || 'Twiggy User';
-      const centroid = getCityCentroid('Bengaluru');
+        const { data: created, error } = await db
+          .from('profiles')
+          .insert({
+            clerk_user_id: userId,
+            email,
+            display_name: displayName,
+            diet: 'veg',
+            allergens: [],
+            city: 'Bengaluru',
+            address: 'Indiranagar, Bengaluru',
+            lat: centroid.lat,
+            lng: centroid.lng,
+            default_budget: 500,
+            is_eval_user: false,
+          })
+          .select('*')
+          .single();
 
-      const { data: created, error } = await db
-        .from('profiles')
-        .insert({
-          clerk_user_id: userId,
-          email,
-          display_name: displayName,
-          diet: 'veg',
-          allergens: [],
-          city: 'Bengaluru',
-          address: 'Indiranagar, Bengaluru',
-          lat: centroid.lat,
-          lng: centroid.lng,
-          default_budget: 500,
-          is_eval_user: false,
-        })
-        .select('*')
-        .single();
-
-      if (error) throw error;
-      return created as ProfileRecord;
+        if (error) throw error;
+        return created as ProfileRecord;
+      }
     } catch {
-      return null;
+      // fall through to guest cookie only if Clerk session lookup fails
     }
   }
+
+  const cookieBearer = extractCookieBearer(req);
+  if (cookieBearer) return resolveBearerToken(cookieBearer);
 
   return null;
 }
