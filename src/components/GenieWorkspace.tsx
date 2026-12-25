@@ -321,7 +321,7 @@ export function GenieWorkspace() {
     return () => {
       active = false;
     };
-  }, [messages, status, ready, profileId, refreshCart]);
+  }, [messages, status, isBusy, ready, profileId, refreshCart]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
