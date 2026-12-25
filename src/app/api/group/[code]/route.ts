@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/client';
 import { resolveAuthContext } from '@/lib/auth/resolve';
 import { addToCart, clearCart } from '@/lib/commerce/service';
 import { normalizeAllergens } from '@/lib/policy/normalize';
+import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -14,7 +15,10 @@ const AddGroupItemBody = z.object({
   quantity: z.number().int().min(1).max(20).default(1),
 });
 
-export async function GET(_req: Request, context: { params: Promise<{ code: string }> }) {
+export async function GET(req: Request, context: { params: Promise<{ code: string }> }) {
+  const rl = checkRateLimit(`group-get:${getClientIp(req)}`, 60, 60_000);
+  if (!rl.allowed) return rateLimitJsonResponse(rl.retryAfterSec, 'Too many group requests.');
+
   const { code } = await context.params;
   const db = getSupabaseAdmin();
 
@@ -46,6 +50,9 @@ export async function GET(_req: Request, context: { params: Promise<{ code: stri
 }
 
 export async function POST(req: Request, context: { params: Promise<{ code: string }> }) {
+  const rl = checkRateLimit(`group-post:${getClientIp(req)}`, 40, 60_000);
+  if (!rl.allowed) return rateLimitJsonResponse(rl.retryAfterSec, 'Too many group requests.');
+
   const { code } = await context.params;
   const db = getSupabaseAdmin();
   const body = await req.json().catch(() => ({}));

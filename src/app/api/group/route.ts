@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto';
 import { z } from 'zod';
 import { resolveAuthContext } from '@/lib/auth/resolve';
 import { getSupabaseAdmin } from '@/lib/db/client';
+import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -12,6 +13,9 @@ const CreateGroupBody = z.object({
 });
 
 export async function POST(req: Request) {
+  const rl = checkRateLimit(`group-create:${getClientIp(req)}`, 20, 60_000);
+  if (!rl.allowed) return rateLimitJsonResponse(rl.retryAfterSec, 'Too many group requests.');
+
   const profile = await resolveAuthContext(req);
   if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -30,7 +34,7 @@ export async function POST(req: Request) {
   if (!rest) return NextResponse.json({ error: 'Restaurant not found' }, { status: 404 });
   if (!rest.is_open) return NextResponse.json({ error: `${rest.name} is closed.` }, { status: 400 });
 
-  const code = `GRP-${randomBytes(3).toString('hex').toUpperCase()}`;
+  const code = `GRP-${randomBytes(6).toString('hex').toUpperCase()}`;
   const { data, error } = await db
     .from('group_orders')
     .insert({
