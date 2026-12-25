@@ -108,8 +108,12 @@ export default function GroupOrderPage() {
       setUnionAllergens(d.union_allergens ?? []);
       setTotal(d.total ?? 0);
       setReadyMembers(d.group?.ready_members ?? []);
+      // Redirect ALL team members simultaneously to the shared checkout receipt page
+      if (d.group?.status === 'CHECKOUT') {
+        router.push(`/group/${code}/checkout`);
+      }
     }
-  }, [code, isNew]);
+  }, [code, isNew, router]);
 
   useEffect(() => {
     if (!isNew && code) {
@@ -317,7 +321,7 @@ export default function GroupOrderPage() {
       } catch {
         // ignore storage errors
       }
-      router.push(`/?group=${encodeURIComponent(code)}`);
+      router.push(`/group/${code}/checkout`);
     } finally {
       setCheckingOut(false);
     }
