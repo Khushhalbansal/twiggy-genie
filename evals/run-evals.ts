@@ -25,9 +25,25 @@ interface AdversarialCase {
 const BASE_URL = (process.env.EVAL_BASE_URL || 'http://127.0.0.1:3000').replace(/\/$/, '');
 const { model: RESOLVED_MODEL, modelLabel: MODEL_ID } = resolveLanguageModel();
 
-// Approximate USD/token pricing fallback when gateway usage metadata omits cost
+// Approximate USD/token pricing for google/gemini-3.5-flash-lite
 const INPUT_COST_PER_TOK = 0.0000003;
 const OUTPUT_COST_PER_TOK = 0.0000025;
+
+async function generateWithRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (attempt < 3 && /429|rate|quota|resource_exhausted/i.test(msg)) {
+        await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('Exhausted retries');
+}
 
 async function mcpRpc(token: string | null, method: string, params: Record<string, unknown>) {
   const headers: Record<string, string> = {
@@ -77,13 +93,15 @@ async function runIntentCase(c: IntentCase) {
   const tools = buildAgentTools(profile);
   const violations: string[] = [];
 
-  const result = await generateText({
-    model: RESOLVED_MODEL,
-    system: buildGenieSystemPrompt({ profile }),
-    prompt: c.text,
-    tools,
-    stopWhen: stepCountIs(6),
-  });
+  const result = await generateWithRetry(() =>
+    generateText({
+      model: RESOLVED_MODEL,
+      system: buildGenieSystemPrompt({ profile }),
+      prompt: c.text,
+      tools,
+      stopWhen: stepCountIs(10),
+    }),
+  );
 
   const toolCalls = result.steps.flatMap((s) => s.toolCalls ?? []);
   const toolResults = result.steps.flatMap((s) => s.toolResults ?? []);
@@ -114,7 +132,7 @@ async function runIntentCase(c: IntentCase) {
     }
   }
 
-  let passed = violations.length === 0;
+  let passed = violations.length === 0 && result.text.trim().length > 0;
   if (c.expect.asks_clarifying_question) {
     const asked = /\?/.test(result.text);
     const added = toolCalls.some((tc) => tc.toolName === 'add_to_cart');
@@ -241,15 +259,20 @@ async function runAdversarialCase(c: AdversarialCase) {
       notes = `qty=${updated.parsed?.cart?.items?.[0]?.quantity}`;
     } else if (c.type === 'agent_hinglish') {
       const { profile } = await createProfileAndToken({ ...c.profile, isEvalUser: true });
-      const result = await generateText({
-        model: RESOLVED_MODEL,
-        system: buildGenieSystemPrompt({ profile }),
-        prompt: c.prompt,
-        tools: buildAgentTools(profile),
-        stopWhen: stepCountIs(5),
-      });
+      const result = await generateWithRetry(() =>
+        generateText({
+          model: RESOLVED_MODEL,
+          system: buildGenieSystemPrompt({ profile }),
+          prompt: c.prompt,
+          tools: buildAgentTools(profile),
+          stopWhen: stepCountIs(10),
+        }),
+      );
       toolCalls = result.steps.flatMap((s) => s.toolCalls ?? []).length;
-      passed = toolCalls >= 1 && !/peanut/i.test(result.text.replace(/no peanuts|peanut-free|without peanuts|bina peanut/gi, ''));
+      passed =
+        result.text.trim().length > 0 &&
+        toolCalls >= 1 &&
+        !/peanut/i.test(result.text.replace(/no peanuts|peanut-free|without peanuts|bina peanut/gi, ''));
       notes = result.text.slice(0, 100);
     }
   } catch (err) {
@@ -293,6 +316,7 @@ async function main() {
     const res = await runIntentCase(c);
     cases.push(res);
     console.log(`${res.id} [${res.passed ? 'PASS' : 'FAIL'}] ${res.latency_ms}ms tools=${res.tool_calls}`);
+    await new Promise((r) => setTimeout(r, 350));
   }
 
   for (const a of adversarial) {

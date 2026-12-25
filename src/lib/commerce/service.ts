@@ -228,6 +228,11 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
     },
     count: limited.length,
     restaurants: limited,
+    ...(limited.length === 0
+      ? {
+          hint: 'No matching safe open dishes found for these filters in this city. Suggest relaxing cuisine/price or offer safe alternatives directly instead of retrying the same search.',
+        }
+      : {}),
   };
 }
 

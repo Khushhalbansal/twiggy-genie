@@ -8,9 +8,10 @@ import { groq } from '@ai-sdk/groq';
  */
 export function resolveLanguageModel() {
   if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    const modelName = process.env.GEMINI_DIRECT_MODEL || 'gemini-3.5-flash-lite';
     return {
-      model: google('gemini-2.5-flash'),
-      modelLabel: 'google/gemini-2.5-flash (direct)',
+      model: google(modelName),
+      modelLabel: `google/${modelName}`,
       viaGateway: false,
     };
   }

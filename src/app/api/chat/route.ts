@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     system: buildGenieSystemPrompt({ profile, pastOrdersSummary, weatherSummary }),
     messages: await convertToModelMessages(messages),
     tools: buildAgentTools(profile),
-    stopWhen: stepCountIs(8),
+    stopWhen: stepCountIs(10),
     ...(viaGateway ? { providerOptions: { gateway: { models: [fallbackModel] } } } : {}),
   });
 
