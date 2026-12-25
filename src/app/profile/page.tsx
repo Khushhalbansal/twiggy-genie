@@ -3,22 +3,17 @@
 import { useEffect, useState } from 'react';
 import { Copy, KeyRound, LogOut, Save, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { AVATAR_OPTIONS } from '@/lib/avatars';
 
 const ALLERGENS = ['dairy', 'egg', 'gluten', 'peanut', 'shellfish', 'soy', 'tree_nut'];
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'];
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'];
-const AVATARS = [
-  { id: 'avatar-1', label: 'Noodle Foodie', url: '/images/avatars/avatar-1.jpg' },
-  { id: 'avatar-2', label: 'Spice Explorer', url: '/images/avatars/avatar-2.jpg' },
-  { id: 'avatar-3', label: 'Chef Shiba', url: '/images/avatars/avatar-3.jpg' },
-  { id: 'avatar-4', label: 'Boba Beat', url: '/images/avatars/avatar-4.jpg' },
-];
 
 export default function ProfilePage() {
   const router = useRouter();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState<string | null>(null);
-  const [avatarUrl, setAvatarUrl] = useState(AVATARS[0].url);
+  const [avatarUrl, setAvatarUrl] = useState(AVATAR_OPTIONS[0].url);
   const [diet, setDiet] = useState('veg');
   const [allergens, setAllergens] = useState<string[]>([]);
   const [city, setCity] = useState('Bengaluru');
@@ -42,7 +37,7 @@ export default function ProfilePage() {
         const { profile } = body;
         setDisplayName(profile.display_name ?? '');
         setEmail(profile.email ?? null);
-        setAvatarUrl(profile.avatar_url || AVATARS[0].url);
+        setAvatarUrl(profile.avatar_url || AVATAR_OPTIONS[0].url);
         setDiet(profile.diet);
         setAllergens(profile.allergens ?? []);
         setCity(profile.city);
@@ -73,8 +68,9 @@ export default function ProfilePage() {
       }),
     });
     if (res.ok) {
-      setSavedMsg('Profile saved! Genie & MCP tools now enforce these constraints.');
+      setSavedMsg('Profile saved! Redirecting home...');
       window.dispatchEvent(new Event('twiggy:profile-updated'));
+      router.push('/');
     } else {
       setSavedMsg('Failed to update profile.');
     }
@@ -151,9 +147,9 @@ export default function ProfilePage() {
         </div>
 
         <div>
-          <label className="block font-zine text-xs tracking-wide text-[#14489B]">CHOOSE YOUR AVATAR</label>
-          <div className="mt-1.5 grid grid-cols-4 gap-2">
-            {AVATARS.map((av) => (
+          <label className="block font-zine text-xs tracking-wide text-[#14489B]">CHOOSE YOUR AVATAR (10 OPTIONS)</label>
+          <div className="mt-1.5 grid grid-cols-5 gap-2">
+            {AVATAR_OPTIONS.map((av) => (
               <button
                 key={av.id}
                 type="button"

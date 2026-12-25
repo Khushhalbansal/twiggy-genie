@@ -5,13 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import { LogIn, Sparkles, UserPlus } from 'lucide-react';
 import { TwiggyLogo } from '@/components/TwiggyLogo';
-
-const AVATARS = [
-  { id: 'avatar-1', label: 'Noodle Foodie', url: '/images/avatars/avatar-1.jpg' },
-  { id: 'avatar-2', label: 'Spice Explorer', url: '/images/avatars/avatar-2.jpg' },
-  { id: 'avatar-3', label: 'Chef Shiba', url: '/images/avatars/avatar-3.jpg' },
-  { id: 'avatar-4', label: 'Boba Beat', url: '/images/avatars/avatar-4.jpg' },
-];
+import { AVATAR_OPTIONS } from '@/lib/avatars';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,7 +13,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState(AVATARS[0].url);
+  const [avatarUrl, setAvatarUrl] = useState(AVATAR_OPTIONS[0].url);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -149,9 +143,9 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="block font-zine text-[11px] tracking-wide text-[#14489B]">PICK YOUR AVATAR</label>
-                <div className="mt-1.5 grid grid-cols-4 gap-2">
-                  {AVATARS.map((av) => (
+                <label className="block font-zine text-[11px] tracking-wide text-[#14489B]">PICK YOUR AVATAR (10 OPTIONS)</label>
+                <div className="mt-1.5 grid grid-cols-5 gap-2">
+                  {AVATAR_OPTIONS.map((av) => (
                     <button
                       key={av.id}
                       type="button"

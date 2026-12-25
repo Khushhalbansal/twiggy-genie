@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { GroupPersonalGenie } from '@/components/GroupPersonalGenie';
+import { getMemberAvatar } from '@/lib/avatars';
 
 interface GroupDish {
   id: string;
@@ -64,6 +65,7 @@ export default function GroupOrderPage() {
     restaurants: { id: string; name: string; city: string };
   } | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentAvatarUrl, setCurrentAvatarUrl] = useState<string | null>(null);
   const [readyMembers, setReadyMembers] = useState<string[]>([]);
   const [items, setItems] = useState<GroupItem[]>([]);
   const [menu, setMenu] = useState<GroupDish[]>([]);
@@ -129,6 +131,7 @@ export default function GroupOrderPage() {
       if (!active) return;
       if (body?.profile) {
         setCurrentUserId(body.profile.id);
+        setCurrentAvatarUrl(body.profile.avatar_url ?? null);
         if (body.profile.display_name && body.profile.display_name !== 'Guest Explorer') {
           setMemberName(body.profile.display_name);
         }
@@ -321,8 +324,10 @@ export default function GroupOrderPage() {
   };
 
   const activeMemberName = memberName.trim() || 'Guest';
-  const isMeReady = readyMembers.includes(activeMemberName);
-  const allReady = members.length > 0 && members.every((m) => readyMembers.includes(m));
+  const isMemberReady = (name: string) =>
+    readyMembers.some((r) => r.trim().toLowerCase() === name.trim().toLowerCase());
+  const isMeReady = isMemberReady(activeMemberName);
+  const allReady = members.length > 0 && members.every((m) => isMemberReady(m));
   const isCreator = Boolean(group?.host_user_id && currentUserId && group.host_user_id === currentUserId);
 
   if (isNew) {
@@ -476,26 +481,33 @@ export default function GroupOrderPage() {
                   Add a dish to join this group!
                 </p>
               ) : (
-                members.map((m) => (
-                  <div
-                    key={m}
-                    className={`rounded-xl border-2 p-2 text-center shadow-[2px_2px_0_rgba(20,72,155,0.18)] ${
-                      readyMembers.includes(m) ? 'border-emerald-600 bg-emerald-50' : 'border-[#14489B] bg-[#FAF5EA]'
-                    }`}
-                  >
-                    <div className="mx-auto mb-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#14489B] bg-[#14489B] font-zine text-xs text-[#FDB813]">
-                      {m.slice(0, 1).toUpperCase()}
-                    </div>
-                    <div className="truncate text-[11px] font-bold text-[#14489B]">{m}</div>
+                members.map((m) => {
+                  const ready = isMemberReady(m);
+                  const isMe = m.trim().toLowerCase() === activeMemberName.toLowerCase();
+                  const avatarSrc = getMemberAvatar(m, isMe ? currentAvatarUrl : null);
+                  return (
                     <div
-                      className={`mt-0.5 font-mono text-[9px] font-bold ${
-                        readyMembers.includes(m) ? 'text-emerald-700' : 'text-amber-700'
+                      key={m}
+                      className={`rounded-xl border-2 p-2 text-center shadow-[2px_2px_0_rgba(20,72,155,0.18)] ${
+                        ready ? 'border-emerald-600 bg-emerald-50' : 'border-[#14489B] bg-[#FAF5EA]'
                       }`}
                     >
-                      {readyMembers.includes(m) ? 'READY 🟢' : 'ORDERING…'}
+                      <img
+                        src={avatarSrc}
+                        alt={m}
+                        className="mx-auto mb-1 h-10 w-10 rounded-full border-2 border-[#14489B] bg-[#FFFDF8] object-cover"
+                      />
+                      <div className="truncate text-[11px] font-bold text-[#14489B]">{m}</div>
+                      <div
+                        className={`mt-0.5 font-mono text-[9px] font-bold ${
+                          ready ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {ready ? 'READY 🟢' : 'ORDERING…'}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

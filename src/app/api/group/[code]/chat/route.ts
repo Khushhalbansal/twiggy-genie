@@ -170,13 +170,81 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     },
   });
 
+  const viewGroupBasketTool = tool({
+    description: 'View the current shared group basket items and quantities for this group order.',
+    inputSchema: z.object({}),
+    execute: async () => {
+      const { data: basketRows } = await db
+        .from('group_order_items')
+        .select('id, member_name, dish_id, quantity, dishes(name, price)')
+        .eq('group_code', code);
+      return {
+        items: (basketRows ?? []).map((r) => ({
+          id: r.id,
+          member_name: r.member_name,
+          dish_id: r.dish_id,
+          name: (r.dishes as unknown as { name?: string } | null)?.name ?? r.dish_id,
+          price: (r.dishes as unknown as { price?: number } | null)?.price ?? 0,
+          quantity: r.quantity,
+        })),
+      };
+    },
+  });
+
+  const removeFromGroupBasketTool = tool({
+    description: 'Remove or decrement an item from the shared group basket by dish_id or dish name.',
+    inputSchema: z.object({
+      dish_id: z.string().optional().describe('Dish ID (e.g. D0011)'),
+      dish_name: z.string().optional().describe('Partial dish name if dish_id is unknown'),
+      quantity_to_remove: z.number().int().min(1).max(20).optional().describe('If omitted, removes the item completely'),
+    }),
+    execute: async (args) => {
+      const { data: basketRows } = await db
+        .from('group_order_items')
+        .select('id, member_name, dish_id, quantity, dishes(name)')
+        .eq('group_code', code);
+
+      const targetId = args.dish_id?.trim().toUpperCase();
+      const targetName = args.dish_name?.trim().toLowerCase();
+
+      const matches = (basketRows ?? []).filter((r) => {
+        const dName = ((r.dishes as unknown as { name?: string } | null)?.name ?? '').toLowerCase();
+        if (targetId && r.dish_id.toUpperCase() === targetId) return true;
+        if (targetName && dName.includes(targetName)) return true;
+        return false;
+      });
+
+      if (matches.length === 0) {
+        return { ok: false, error: 'Matching item not found in the shared group basket.' };
+      }
+
+      // Prefer removing the current member's own item first if multiple match
+      const row =
+        matches.find((r) => r.member_name.trim().toLowerCase() === memberName.toLowerCase()) ?? matches[0];
+      const removedName = (row.dishes as unknown as { name?: string } | null)?.name ?? row.dish_id;
+
+      if (!args.quantity_to_remove || args.quantity_to_remove >= row.quantity) {
+        await db.from('group_order_items').delete().eq('id', row.id).eq('group_code', code);
+        return { ok: true, removed: { dish_id: row.dish_id, name: removedName, member_name: row.member_name } };
+      }
+
+      const nextQty = row.quantity - args.quantity_to_remove;
+      await db.from('group_order_items').update({ quantity: nextQty }).eq('id', row.id).eq('group_code', code);
+      return {
+        ok: true,
+        updated: { dish_id: row.dish_id, name: removedName, member_name: row.member_name, quantity: nextQty },
+      };
+    },
+  });
+
   const systemPrompt = `You are ${memberName}'s personal Twiggy Genie inside Group Order "${group.title}" (${code}) at ${restaurant.name} (${restaurant.city}).
 - Every member in this group is EQUAL. Anyone can order veg, egg, or nonveg dishes freely.
 - ALWAYS respect the group's union allergen shield (declared by ${memberName}: ${memberAllergens.join(', ') || 'none'}).
 - Behave like the main Genie:
   1. When ${memberName} asks for food (in English or Hinglish), call get_group_menu FIRST and show the top matching safe options with exact ₹ prices, veg/nonveg, and spice levels.
   2. DO NOT call add_to_group_basket until ${memberName} clearly picks a dish or confirms ("yes", "add it", "haan", etc.).
-  3. Immediately after add_to_group_basket succeeds, confirm what you added and ask: "Want to add anything else, or tap **I'm Ready (Green Signal)** so the group knows you're set?"
+  3. If ${memberName} asks to remove, delete, or reduce an item, call view_group_basket (if needed) and remove_from_group_basket immediately!
+  4. Immediately after add_to_group_basket succeeds, confirm what you added and ask: "Want to add anything else, or tap **I'm Ready (Green Signal)** so the group knows you're set?"
 - Keep replies warm, crisp, and helpful.`;
 
   const result = streamText({
@@ -185,7 +253,9 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     messages: await convertToModelMessages(messages),
     tools: {
       get_group_menu: getGroupMenuTool,
+      view_group_basket: viewGroupBasketTool,
       add_to_group_basket: addToGroupBasketTool,
+      remove_from_group_basket: removeFromGroupBasketTool,
     },
     stopWhen: stepCountIs(6),
     maxRetries: 3,
