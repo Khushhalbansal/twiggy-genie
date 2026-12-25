@@ -43,9 +43,18 @@ export default function OrdersPage() {
   }, []);
 
   useEffect(() => {
-    load();
-    const timer = setInterval(load, 5000);
-    return () => clearInterval(timer);
+    let active = true;
+    const run = async () => {
+      if (!active) return;
+      await load();
+    };
+    const kickoff = setTimeout(run, 0);
+    const timer = setInterval(run, 5000);
+    return () => {
+      active = false;
+      clearTimeout(kickoff);
+      clearInterval(timer);
+    };
   }, [load]);
 
   const handleCancel = async (orderId: string) => {

@@ -176,6 +176,9 @@ export async function updateUserProfile(
     update.city = city;
     update.lat = c.lat;
     update.lng = c.lng;
+    if (patch.address === undefined) {
+      update.address = `Central ${city}`;
+    }
   }
   if (patch.address !== undefined && patch.address.trim()) update.address = patch.address.trim();
   if (patch.default_budget !== undefined && patch.default_budget > 0) {

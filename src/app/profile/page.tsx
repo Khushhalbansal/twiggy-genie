@@ -18,8 +18,8 @@ export default function ProfilePage() {
   const [origin, setOrigin] = useState('https://your-app.vercel.app');
 
   useEffect(() => {
-    setOrigin(window.location.origin);
     (async () => {
+      setOrigin(window.location.origin);
       let res = await fetch('/api/profile');
       let body = res.ok ? await res.json() : null;
       if (!body?.profile) {

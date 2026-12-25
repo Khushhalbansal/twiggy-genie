@@ -59,6 +59,9 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     if (!group || group.host_user_id !== profile.id) {
       return NextResponse.json({ error: 'Only the group host can import into checkout cart.' }, { status: 403 });
     }
+    if (group.status !== 'OPEN') {
+      return NextResponse.json({ error: 'Group order is already closed or ordered.' }, { status: 400 });
+    }
 
     const { data: items } = await db.from('group_order_items').select('*').eq('group_code', code);
     if (!items?.length) return NextResponse.json({ error: 'Group order has no items' }, { status: 400 });
@@ -70,6 +73,7 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
       if (!res.ok) blocked.push(res.blocked_reason ?? item.dish_id);
     }
 
+    await db.from('group_orders').update({ status: 'ORDERED' }).eq('code', code);
     return NextResponse.json({ ok: true, blocked_items: blocked });
   }
 
@@ -87,14 +91,24 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   if (!group || group.status !== 'OPEN') {
     return NextResponse.json({ error: 'Group order is closed or missing.' }, { status: 404 });
   }
+  if (!(group.restaurants as { is_open?: boolean } | null)?.is_open) {
+    return NextResponse.json({ error: 'Restaurant is currently closed.' }, { status: 400 });
+  }
 
-  const { data: dish } = await db.from('dishes').select('*').eq('id', parsed.data.dish_id).maybeSingle();
+  const [{ data: dish }, { data: existingItems }] = await Promise.all([
+    db.from('dishes').select('*').eq('id', parsed.data.dish_id).maybeSingle(),
+    db.from('group_order_items').select('member_allergens').eq('group_code', code),
+  ]);
   if (!dish || dish.restaurant_id !== group.restaurant_id) {
     return NextResponse.json({ error: 'Dish does not belong to this group restaurant.' }, { status: 400 });
   }
 
   const memberAllergens = normalizeAllergens(parsed.data.member_allergens);
-  const conflict = (dish.allergens ?? []).filter((a: string) => memberAllergens.includes(a));
+  const groupAllergens = new Set<string>(memberAllergens);
+  for (const row of existingItems ?? []) {
+    for (const a of (row.member_allergens as string[] | null) ?? []) groupAllergens.add(a);
+  }
+  const conflict = (dish.allergens ?? []).filter((a: string) => groupAllergens.has(a));
   if (conflict.length > 0) {
     return NextResponse.json(
       { error: `Blocked: ${dish.name} contains your declared allergen(s): ${conflict.join(', ')}` },

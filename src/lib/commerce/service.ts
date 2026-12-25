@@ -117,10 +117,15 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
   }
 
   const restIds = restaurants.map((r) => r.id);
-  const { data: dishRows, error: dErr } = await db
-    .from('dishes')
-    .select('*')
-    .in('restaurant_id', restIds);
+  let dishQuery = db.from('dishes').select('*').in('restaurant_id', restIds);
+  if (effectiveDiet === 'jain') dishQuery = dishQuery.eq('veg_type', 'veg').eq('jain_friendly', true);
+  else if (effectiveDiet === 'veg') dishQuery = dishQuery.eq('veg_type', 'veg');
+  else if (effectiveDiet === 'eggetarian') dishQuery = dishQuery.in('veg_type', ['veg', 'egg']);
+  if (maxPrice !== undefined) dishQuery = dishQuery.lte('price', maxPrice);
+  if (minSpice !== undefined) dishQuery = dishQuery.gte('spice_level', minSpice);
+  if (maxSpice !== undefined) dishQuery = dishQuery.lte('spice_level', maxSpice);
+
+  const { data: dishRows, error: dErr } = await dishQuery;
   if (dErr) throw dErr;
   const dishesByRest = new Map<string, DbDish[]>();
   for (const d of (dishRows ?? []) as DbDish[]) {
@@ -207,7 +212,11 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
   }
 
   results.sort((a, b) => b.rankScore - a.rankScore || a.eta_minutes - b.eta_minutes);
-  const limited = results.slice(0, Math.min(input.limit ?? 8, 20)).map(({ rankScore: _r, ...rest }) => rest);
+  const limited = results.slice(0, Math.min(input.limit ?? 8, 20)).map((item) => {
+    const copy = { ...item } as Record<string, unknown>;
+    delete copy.rankScore;
+    return copy as Omit<typeof item, 'rankScore'>;
+  });
 
   await logAudit({
     userId: profile.id,
@@ -254,13 +263,13 @@ export async function getMenu(
     ? input.restaurant_id.trim().toUpperCase()
     : input.restaurant_id.trim();
 
-  const { data: rest, error: rErr } = await db
-    .from('restaurants')
-    .select('*')
-    .eq('id', restId)
-    .maybeSingle();
+  const [{ data: rest, error: rErr }, { data: dishRows, error: dErr }] = await Promise.all([
+    db.from('restaurants').select('*').eq('id', restId).maybeSingle(),
+    db.from('dishes').select('*').eq('restaurant_id', restId).order('rating', { ascending: false }),
+  ]);
 
   if (rErr) throw rErr;
+  if (dErr) throw dErr;
   if (!rest) return { found: false, error: `Restaurant ${restId} not found.` };
 
   const restaurant = rest as DbRestaurant;
@@ -275,13 +284,6 @@ export async function getMenu(
       meta: { restaurant_id: restaurant.id },
     });
   }
-
-  const { data: dishRows, error: dErr } = await db
-    .from('dishes')
-    .select('*')
-    .eq('restaurant_id', restaurant.id)
-    .order('rating', { ascending: false });
-  if (dErr) throw dErr;
 
   const dist = distanceKm(profile.lat, profile.lng, restaurant.lat, restaurant.lng);
   const annotated = ((dishRows ?? []) as DbDish[])
@@ -463,10 +465,11 @@ export async function addToCart(
   }
   const dish = dishData as DbDish;
 
-  const { data: restData } = await db.from('restaurants').select('*').eq('id', dish.restaurant_id).single();
+  const [{ data: restData }, currentCart] = await Promise.all([
+    db.from('restaurants').select('*').eq('id', dish.restaurant_id).single(),
+    viewCart(profile),
+  ]);
   const restaurant = restData as DbRestaurant;
-
-  const currentCart = await viewCart(profile);
   const existingItem = currentCart.items.find((i) => i.dish_id === dish.id);
   const finalQty = mode === 'set' ? reqQty : (existingItem?.quantity ?? 0) + reqQty;
 
@@ -516,16 +519,26 @@ export async function addToCart(
     };
   }
 
-  await db.from('carts').upsert({
-    user_id: profile.id,
-    restaurant_id: restaurant.id,
-    updated_at: new Date().toISOString(),
+  const { data: rpcRes, error: rpcErr } = await db.rpc('add_to_cart_atomic', {
+    p_user_id: profile.id,
+    p_restaurant_id: restaurant.id,
+    p_dish_id: dish.id,
+    p_quantity: reqQty,
+    p_mode: mode,
   });
-
-  await db.from('cart_items').upsert(
-    { user_id: profile.id, dish_id: dish.id, quantity: finalQty },
-    { onConflict: 'user_id,dish_id' },
-  );
+  if (rpcErr) throw rpcErr;
+  const atomic = rpcRes as { ok: boolean; error_code?: string; existing_restaurant_id?: string };
+  if (!atomic.ok) {
+    return {
+      ok: false,
+      error_code: atomic.error_code ?? 'CROSS_RESTAURANT_CART',
+      blocked_reason:
+        atomic.error_code === 'CROSS_RESTAURANT_CART'
+          ? `Your cart currently has items from ${atomic.existing_restaurant_id}. Clear the cart or order from the same restaurant.`
+          : 'Invalid quantity.',
+      cart: await viewCart(profile),
+    };
+  }
 
   const updatedCart = await viewCart(profile);
   await logAudit({

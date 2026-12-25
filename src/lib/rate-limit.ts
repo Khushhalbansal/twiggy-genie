@@ -8,6 +8,18 @@ export function getClientIp(req: Request): string {
   return req.headers.get('x-real-ip')?.trim() || 'local';
 }
 
+function evictStaleBuckets(cutoff: number) {
+  for (const [k, timestamps] of buckets) {
+    const active = timestamps.filter((t) => t > cutoff);
+    if (active.length === 0) buckets.delete(k);
+    else buckets.set(k, active);
+  }
+  if (buckets.size >= MAX_BUCKETS) {
+    const oldestKey = buckets.keys().next().value;
+    if (oldestKey !== undefined) buckets.delete(oldestKey);
+  }
+}
+
 export function checkRateLimit(key: string, limit: number, windowMs = 60_000) {
   const now = Date.now();
   const cutoff = now - windowMs;
@@ -20,7 +32,7 @@ export function checkRateLimit(key: string, limit: number, windowMs = 60_000) {
     return { allowed: false, remaining: 0, retryAfterSec };
   }
 
-  if (buckets.size >= MAX_BUCKETS) buckets.clear();
+  if (buckets.size >= MAX_BUCKETS) evictStaleBuckets(cutoff);
   recent.push(now);
   buckets.set(key, recent);
   return { allowed: true, remaining: limit - recent.length, retryAfterSec: 0 };

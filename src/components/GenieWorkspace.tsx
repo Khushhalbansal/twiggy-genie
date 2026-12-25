@@ -15,6 +15,7 @@ import {
   MicOff,
   Minus,
   Plus,
+  RotateCcw,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -204,6 +205,7 @@ function ToolTraceCard({ part }: { part: ToolPartLike }) {
 
 export function GenieWorkspace() {
   const [ready, setReady] = useState(false);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [cart, setCart] = useState<CartState | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
@@ -217,7 +219,7 @@ export function GenieWorkspace() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat' }), []);
-  const { messages, sendMessage, regenerate, status, error } = useChat({ transport });
+  const { messages, setMessages, sendMessage, regenerate, status, error } = useChat({ transport });
   const isBusy = status === 'streaming' || status === 'submitted';
 
   const refreshCart = useCallback(async () => {
@@ -231,29 +233,95 @@ export function GenieWorkspace() {
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const check = await fetch('/api/profile');
-      const checkData = check.ok ? await check.json() : null;
+      let check = await fetch('/api/profile');
+      let checkData = check.ok ? await check.json() : null;
       if (!check.ok || !checkData?.profile) {
         await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         window.dispatchEvent(new Event('twiggy:profile-updated'));
+        check = await fetch('/api/profile');
+        checkData = check.ok ? await check.json() : null;
       }
       if (!mounted) return;
+      const pid = checkData?.profile?.id as string | undefined;
+      if (pid) {
+        setProfileId(pid);
+        try {
+          const raw = sessionStorage.getItem(`twiggy_chat_v1:${pid}`);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) setMessages(parsed);
+          }
+        } catch {
+          // ignore corrupt sessionStorage
+        }
+      }
       setReady(true);
-      const wRes = await fetch('/api/weather');
+      const [wRes, oRes] = await Promise.all([fetch('/api/weather'), fetch('/api/orders')]);
       if (wRes.ok && mounted) setWeather(await wRes.json());
+      if (oRes.ok && mounted) {
+        const oData = await oRes.json();
+        const active = (oData.orders ?? []).find(
+          (o: { status: string }) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED',
+        );
+        if (active) {
+          setLiveOrder({
+            order_id: active.id,
+            status: active.status,
+            eta_remaining_minutes: active.eta_minutes ?? 0,
+            can_cancel: active.status === 'CONFIRMED' || active.status === 'PREPARING',
+            restaurant_name: active.restaurants?.name ?? 'Restaurant',
+          });
+        }
+      }
     })();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [setMessages]);
 
-  // Keep right-hand Cart Drawer synced whenever AI finishes a step
+  // Persist chat across tab switches and sync cart/preview/order state when Genie finishes
   useEffect(() => {
     if (!ready) return;
-    refreshCart();
-    setPreview(null);
-    setHighValueAck(false);
-  }, [messages.length, status, ready, refreshCart]);
+    if (profileId && status === 'ready') {
+      try {
+        sessionStorage.setItem(`twiggy_chat_v1:${profileId}`, JSON.stringify(messages.slice(-30)));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    let active = true;
+    (async () => {
+      await refreshCart();
+      if (!active || status !== 'ready') return;
+      const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+      if (!lastAssistant) return;
+      for (const p of [...lastAssistant.parts].reverse()) {
+        const part = p as unknown as ToolPartLike;
+        if (part.type === 'tool-place_order' && part.output && (part.output as { ok?: boolean }).ok) {
+          const out = part.output as { order_id: string; status: string; eta_minutes: number };
+          setPreview(null);
+          setHighValueAck(false);
+          setLiveOrder((prev) => ({
+            order_id: out.order_id,
+            status: out.status,
+            eta_remaining_minutes: out.eta_minutes,
+            can_cancel: true,
+            restaurant_name: prev?.restaurant_name ?? 'Restaurant',
+          }));
+          break;
+        }
+        if (part.type === 'tool-preview_order' && part.output && (part.output as { confirmation_id?: string }).confirmation_id) {
+          const out = part.output as unknown as PreviewState;
+          setPreview(out);
+          setHighValueAck(false);
+          break;
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [messages, status, ready, profileId, refreshCart]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -294,7 +362,22 @@ export function GenieWorkspace() {
     const text = (textOverride ?? input).trim();
     if (!text || isBusy || !ready) return;
     if (!textOverride) setInput('');
+    setCheckoutMsg(null);
     await sendMessage({ text });
+  };
+
+  const handleNewChat = () => {
+    setMessages([]);
+    setPreview(null);
+    setHighValueAck(false);
+    setCheckoutMsg(null);
+    if (profileId) {
+      try {
+        sessionStorage.removeItem(`twiggy_chat_v1:${profileId}`);
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const toggleVoice = () => {
@@ -412,6 +495,17 @@ export function GenieWorkspace() {
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={handleNewChat}
+                aria-label="New chat"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">New Chat</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSpeakReplies((s) => !s)}
@@ -501,7 +595,34 @@ export function GenieWorkspace() {
                     );
                   }
                   if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
-                    return <ToolTraceCard key={idx} part={part as unknown as ToolPartLike} />;
+                    const toolPart = part as unknown as ToolPartLike;
+                    const toolOut = toolPart.output as { confirmation_id?: string; total?: number } | undefined;
+                    const showInlineConfirm =
+                      part.type === 'tool-preview_order' &&
+                      preview &&
+                      toolOut?.confirmation_id === preview.confirmation_id &&
+                      !liveOrder;
+                    return (
+                      <div key={idx}>
+                        <ToolTraceCard part={toolPart} />
+                        {showInlineConfirm && (
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
+                            <span className="font-medium text-emerald-900">
+                              Ready to place · ₹{preview.total} ({preview.eta_minutes}m ETA)
+                            </span>
+                            {!preview.requires_high_value_confirm && (
+                              <button
+                                type="button"
+                                onClick={handlePlaceOrder}
+                                className="rounded-lg bg-[#EA580C] px-3 py-1 font-semibold text-white hover:bg-orange-700"
+                              >
+                                Confirm &amp; Place Order
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
                   }
                   return null;
                 })}
