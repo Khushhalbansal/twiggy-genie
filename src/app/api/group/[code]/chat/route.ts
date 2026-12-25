@@ -2,6 +2,7 @@ import { convertToModelMessages, stepCountIs, streamText, tool } from 'ai';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/db/client';
 import { resolveLanguageModel } from '@/lib/agent/model';
+import { resolveAuthContext } from '@/lib/auth/resolve';
 import { normalizeAllergens } from '@/lib/policy/normalize';
 import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
@@ -13,6 +14,8 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   if (!rl.allowed) return rateLimitJsonResponse(rl.retryAfterSec, 'Rate limit exceeded on Group Genie.');
 
   const { code } = await context.params;
+  const callerProfile = await resolveAuthContext(req).catch(() => null);
+  const memberAvatar = callerProfile?.avatar_url ?? null;
   const body = await req.json().catch(() => ({}));
   const messages = body.messages ?? [];
   const memberName = String(body.member_name ?? 'Guest').trim() || 'Guest';
@@ -33,9 +36,16 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   const db = getSupabaseAdmin();
   const { data: group } = await db
     .from('group_orders')
-    .select('code, title, status, restaurant_id, restaurants(id, name, city, is_open)')
+    .select('code, title, status, ready_members, restaurant_id, restaurants(id, name, city, is_open)')
     .eq('code', code)
     .maybeSingle();
+
+  const resetMemberReady = async (name: string) => {
+    const key = name.trim().toLowerCase();
+    const { data: fresh } = await db.from('group_orders').select('ready_members').eq('code', code).maybeSingle();
+    const next = ((fresh?.ready_members as string[] | null) ?? []).filter((r) => r.trim().toLowerCase() !== key);
+    await db.from('group_orders').update({ ready_members: next }).eq('code', code);
+  };
 
   if (!group || group.status !== 'OPEN') {
     return new Response('Group order is closed or missing.', { status: 404 });
@@ -145,17 +155,23 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
         const mergedAllergens = [...new Set([...(existingLine.member_allergens ?? []), ...memberAllergens])];
         await db
           .from('group_order_items')
-          .update({ quantity: existingLine.quantity + args.quantity, member_allergens: mergedAllergens })
+          .update({
+            quantity: existingLine.quantity + args.quantity,
+            member_allergens: mergedAllergens,
+            ...(memberAvatar ? { member_avatar_url: memberAvatar } : {}),
+          })
           .eq('id', existingLine.id);
       } else {
         await db.from('group_order_items').insert({
           group_code: code,
           member_name: memberName,
           member_allergens: memberAllergens,
+          member_avatar_url: memberAvatar,
           dish_id: dish.id,
           quantity: args.quantity,
         });
       }
+      await resetMemberReady(memberName);
 
       return {
         ok: true,
@@ -225,11 +241,13 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
 
       if (!args.quantity_to_remove || args.quantity_to_remove >= row.quantity) {
         await db.from('group_order_items').delete().eq('id', row.id).eq('group_code', code);
+        await resetMemberReady(row.member_name);
         return { ok: true, removed: { dish_id: row.dish_id, name: removedName, member_name: row.member_name } };
       }
 
       const nextQty = row.quantity - args.quantity_to_remove;
       await db.from('group_order_items').update({ quantity: nextQty }).eq('id', row.id).eq('group_code', code);
+      await resetMemberReady(row.member_name);
       return {
         ok: true,
         updated: { dish_id: row.dish_id, name: removedName, member_name: row.member_name, quantity: nextQty },

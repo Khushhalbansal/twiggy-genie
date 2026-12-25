@@ -33,6 +33,7 @@ interface GroupItem {
   id: string;
   member_name: string;
   member_allergens: string[];
+  member_avatar_url?: string | null;
   dish_id: string;
   quantity: number;
   dishes: GroupDish;
@@ -191,6 +192,16 @@ export default function GroupOrderPage() {
       if (i.member_name?.trim()) set.add(i.member_name.trim());
     }
     return [...set];
+  }, [items]);
+
+  const memberAvatarMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const i of items) {
+      if (i.member_name?.trim() && i.member_avatar_url) {
+        map.set(i.member_name.trim().toLowerCase(), i.member_avatar_url);
+      }
+    }
+    return map;
   }, [items]);
 
   const filteredMenu = useMemo(() => {
@@ -435,7 +446,8 @@ export default function GroupOrderPage() {
           <button
             type="button"
             onClick={handleGroupCheckout}
-            disabled={checkingOut || items.length === 0 || (!allReady && !isCreator)}
+            disabled={checkingOut || items.length === 0 || !allReady}
+            title={!allReady ? 'Everyone must mark READY before proceeding' : isCreator ? 'Proceed to group checkout' : 'All ready!'}
             className="zine-btn-yellow font-zine inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs tracking-wide disabled:opacity-45"
           >
             <ShoppingCart className="h-3.5 w-3.5" />
@@ -443,9 +455,7 @@ export default function GroupOrderPage() {
               ? 'IMPORTING…'
               : allReady
                 ? `PROCEED ORDER (₹${grandTotal})`
-                : isCreator
-                  ? `CREATOR CHECKOUT (₹${grandTotal})`
-                  : `WAITING (${readyMembers.length}/${Math.max(1, members.length)} READY)`}
+                : `WAITING (${readyMembers.length}/${Math.max(1, members.length)} READY)`}
           </button>
         </div>
       </div>
@@ -488,7 +498,8 @@ export default function GroupOrderPage() {
                 members.map((m) => {
                   const ready = isMemberReady(m);
                   const isMe = m.trim().toLowerCase() === activeMemberName.toLowerCase();
-                  const avatarSrc = getMemberAvatar(m, isMe ? currentAvatarUrl : null);
+                  const savedForMember = memberAvatarMap.get(m.trim().toLowerCase()) ?? (isMe ? currentAvatarUrl : null);
+                  const avatarSrc = getMemberAvatar(m, savedForMember);
                   return (
                     <div
                       key={m}

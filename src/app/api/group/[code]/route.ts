@@ -32,7 +32,7 @@ export async function GET(req: Request, context: { params: Promise<{ code: strin
 
   const { data: items } = await db
     .from('group_order_items')
-    .select('id, member_name, member_allergens, dish_id, quantity, dishes(id, name, price, veg_type, allergens, spice_level)')
+    .select('id, member_name, member_allergens, member_avatar_url, dish_id, quantity, dishes(id, name, price, veg_type, allergens, spice_level)')
     .eq('group_code', code)
     .order('created_at', { ascending: true });
 
@@ -88,22 +88,38 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     if (!itemId || !Number.isFinite(qty)) {
       return NextResponse.json({ error: 'Invalid item update payload.' }, { status: 400 });
     }
-    const { data: group } = await db.from('group_orders').select('status').eq('code', code).maybeSingle();
+    const { data: group } = await db.from('group_orders').select('status, ready_members').eq('code', code).maybeSingle();
     if (!group || (group.status !== 'OPEN' && group.status !== 'CHECKOUT')) {
       return NextResponse.json({ error: 'Group order is closed.' }, { status: 400 });
     }
+    const { data: targetRow } = await db
+      .from('group_order_items')
+      .select('member_name')
+      .eq('id', itemId)
+      .eq('group_code', code)
+      .maybeSingle();
+
     if (qty <= 0) {
       const { error } = await db.from('group_order_items').delete().eq('id', itemId).eq('group_code', code);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({ ok: true, deleted: true });
+    } else {
+      const { error } = await db
+        .from('group_order_items')
+        .update({ quantity: Math.min(50, Math.round(qty)) })
+        .eq('id', itemId)
+        .eq('group_code', code);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    const { error } = await db
-      .from('group_order_items')
-      .update({ quantity: Math.min(50, Math.round(qty)) })
-      .eq('id', itemId)
-      .eq('group_code', code);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true });
+
+    // If a READY member edits or deletes an item, automatically reset them to ORDERING
+    if (targetRow?.member_name) {
+      const key = targetRow.member_name.trim().toLowerCase();
+      const nextReady = ((group.ready_members as string[] | null) ?? []).filter(
+        (r) => r.trim().toLowerCase() !== key,
+      );
+      await db.from('group_orders').update({ ready_members: nextReady }).eq('code', code);
+    }
+    return NextResponse.json({ ok: true, deleted: qty <= 0 });
   }
 
   // Equal-member action: mark group in CHECKOUT (triggers all teammates to redirect simultaneously!)
@@ -177,11 +193,21 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     );
   }
 
-  // Merge duplicate (member_name, dish_id) rows into one entry with incremented quantity
+  // Merge duplicate (member_name, dish_id) rows into one entry & save member's avatar + reset READY -> ORDERING
+  const callerProfile = await resolveAuthContext(req).catch(() => null);
+  const memberAvatar = callerProfile?.avatar_url ?? null;
   const trimmedName = parsed.data.member_name.trim();
+  const memberKey = trimmedName.toLowerCase();
+
+  // Auto-reset this member's ready status to ORDERING when they add an item
+  const nextReadyAfterAdd = ((group.ready_members as string[] | null) ?? []).filter(
+    (r) => r.trim().toLowerCase() !== memberKey,
+  );
+  await db.from('group_orders').update({ ready_members: nextReadyAfterAdd }).eq('code', code);
+
   const { data: existingLine } = await db
     .from('group_order_items')
-    .select('id, quantity, member_allergens')
+    .select('id, quantity, member_allergens, member_avatar_url')
     .eq('group_code', code)
     .eq('member_name', trimmedName)
     .eq('dish_id', dish.id)
@@ -191,7 +217,11 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     const mergedAllergens = [...new Set([...(existingLine.member_allergens ?? []), ...memberAllergens])];
     const { data: updated, error } = await db
       .from('group_order_items')
-      .update({ quantity: existingLine.quantity + parsed.data.quantity, member_allergens: mergedAllergens })
+      .update({
+        quantity: existingLine.quantity + parsed.data.quantity,
+        member_allergens: mergedAllergens,
+        member_avatar_url: memberAvatar ?? existingLine.member_avatar_url,
+      })
       .eq('id', existingLine.id)
       .select('*')
       .single();
@@ -205,6 +235,7 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
       group_code: code,
       member_name: trimmedName,
       member_allergens: memberAllergens,
+      member_avatar_url: memberAvatar,
       dish_id: dish.id,
       quantity: parsed.data.quantity,
     })

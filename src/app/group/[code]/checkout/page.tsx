@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, Clock, Minus, Plus, Trash2 } from 'lucide-react';
 import { ChiliSticker, TicketBarcode } from '@/components/ZineStickers';
+import { getMemberAvatar } from '@/lib/avatars';
 
 interface CartState {
   empty: boolean;
@@ -42,6 +43,7 @@ export default function GroupCheckoutPage() {
   const [cart, setCart] = useState<CartState | null>(null);
   const [groupTitle, setGroupTitle] = useState('Team Order');
   const [memberCount, setMemberCount] = useState(1);
+  const [groupMembers, setGroupMembers] = useState<Array<{ name: string; ready: boolean; avatar: string }>>([]);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [highValueAck, setHighValueAck] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -74,25 +76,56 @@ export default function GroupCheckoutPage() {
       if (gRes.ok) {
         const gData = await gRes.json();
         setGroupTitle(gData.group?.title ?? 'Team Order');
-        const names = new Set<string>((gData.items ?? []).map((i: { member_name?: string }) => i.member_name ?? 'Guest'));
-        setMemberCount(Math.max(1, names.size));
-        // Ensure cart holds group items for this member too
-        await fetch(`/api/group/${code}`, {
+        const rawItems = (gData.items ?? []) as Array<{ member_name?: string; member_avatar_url?: string | null }>;
+        const readyList = ((gData.group?.ready_members as string[] | undefined) ?? []).map((r) => r.trim().toLowerCase());
+        const mMap = new Map<string, string | null>();
+        for (const it of rawItems) {
+          const n = (it.member_name ?? 'Guest').trim();
+          if (!mMap.has(n) || (!mMap.get(n) && it.member_avatar_url)) mMap.set(n, it.member_avatar_url ?? null);
+        }
+        setGroupMembers(
+          [...mMap.entries()].map(([name, url]) => ({
+            name,
+            ready: readyList.includes(name.toLowerCase()),
+            avatar: getMemberAvatar(name, url),
+          })),
+        );
+        setMemberCount(Math.max(1, mMap.size));
+        // Ensure cart holds group items for this member cleanly
+        const impRes = await fetch(`/api/group/${code}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'checkout_into_cart' }),
-        }).catch(() => undefined);
+        }).catch(() => null);
+        if (impRes && !impRes.ok) {
+          const impData = await impRes.json().catch(() => ({}));
+          if (active && impData?.error) setMsg(impData.error);
+        }
       }
       if (active) await refreshCart();
     };
     init();
 
+    // Poll group status only to update member badges (never auto-bounce into a redirect loop!)
     const timer = setInterval(async () => {
       if (document.visibilityState !== 'visible') return;
       const gRes = await fetch(`/api/group/${code}`, { cache: 'no-store' });
-      if (gRes.ok) {
+      if (gRes.ok && active) {
         const gData = await gRes.json();
-        if (gData.group?.status === 'OPEN') router.push(`/group/${code}`);
+        const rawItems = (gData.items ?? []) as Array<{ member_name?: string; member_avatar_url?: string | null }>;
+        const readyList = ((gData.group?.ready_members as string[] | undefined) ?? []).map((r) => r.trim().toLowerCase());
+        const mMap = new Map<string, string | null>();
+        for (const it of rawItems) {
+          const n = (it.member_name ?? 'Guest').trim();
+          if (!mMap.has(n) || (!mMap.get(n) && it.member_avatar_url)) mMap.set(n, it.member_avatar_url ?? null);
+        }
+        setGroupMembers(
+          [...mMap.entries()].map(([name, url]) => ({
+            name,
+            ready: readyList.includes(name.toLowerCase()),
+            avatar: getMemberAvatar(name, url),
+          })),
+        );
       }
     }, 3000);
 
@@ -262,6 +295,24 @@ export default function GroupCheckoutPage() {
                   ? `GROUP ORDER ${placedOrder.status}`
                   : 'Loading Group Cart…'}
             </p>
+            {groupMembers.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                {groupMembers.map((gm) => (
+                  <span
+                    key={gm.name}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold ${
+                      gm.ready
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                        : 'border-amber-500 bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    <img src={gm.avatar} alt={gm.name} className="h-3.5 w-3.5 rounded-full object-cover" />
+                    <span>{gm.name}</span>
+                    <span>{gm.ready ? '· READY' : '· ORDERING…'}</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {placedOrder ? (
