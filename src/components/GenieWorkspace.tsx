@@ -29,11 +29,15 @@ import {
 } from 'lucide-react';
 import {
   BobaSticker,
+  BurgerSticker,
   ChiliSticker,
   DumplingSticker,
+  PixelCursor,
   PizzaSticker,
   RamenSticker,
+  SmallStar,
   SparkleBurst,
+  TacoSticker,
   TicketBarcode,
 } from './ZineStickers';
 
@@ -784,57 +788,65 @@ export function GenieWorkspace() {
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6">
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-5 xl:gap-7">
-        {/* LEFT COLUMN — SPEAK TO EAT. Hero + Torn Prompt Box + MANIFEST DISH CTA */}
+    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-7 sm:py-7 xl:py-9">
+      <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)_minmax(0,1.16fr)] xl:gap-7">
+        {/* LEFT COLUMN — SPEAK TO EAT. Hero + Unified Torn-Paper Prompt Slab + MANIFEST DISH CTA */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: 'easeOut' }}
-          className="relative lg:col-span-4 xl:pt-3"
+          className="relative lg:col-span-4 xl:col-span-1"
         >
-          <div className="relative inline-block">
-            <h1 className="font-zine zine-hero-text text-[62px] leading-[0.88] tracking-tight sm:text-[76px] xl:text-[84px]">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <h1 className="font-zine zine-hero-text shrink-0 text-[62px] leading-[0.86] tracking-tight sm:text-[74px] xl:text-[82px]">
               SPEAK
               <br />
-              TO EAT.
+              TO EAT
+              <span className="text-[#FDB813] [text-shadow:2.5px_2.5px_0_#14489B]">.</span>
             </h1>
 
-            {/* Sparkles & Tilted Zine Callouts */}
-            <motion.div
-              animate={{ rotate: [0, 15, 0], scale: [1, 1.1, 1] }}
-              transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute -right-10 -top-2 hidden sm:block"
-            >
-              <SparkleBurst className="h-8 w-8" />
-            </motion.div>
-
-            <div className="mt-2 flex flex-wrap gap-2 sm:absolute sm:-right-28 sm:top-10 sm:mt-0 sm:w-28 sm:flex-col sm:gap-2.5 lg:-right-20 xl:-right-24">
-              <span className="-rotate-3 inline-block font-zine text-xs leading-tight text-[#14489B]">
-                100% AI POWERED
+            {/* Non-overlapping Starbursts + Tilted Zine Callout Stack */}
+            <div className="relative flex flex-col gap-2 pt-1 sm:gap-2.5 sm:pt-2">
+              <div className="flex items-center gap-1">
+                <motion.div
+                  animate={{ rotate: [0, 18, 0], scale: [1, 1.12, 1] }}
+                  transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
+                >
+                  <SparkleBurst className="h-6 w-6 sm:h-7 sm:w-7" />
+                </motion.div>
+                <SmallStar className="h-3.5 w-3.5" />
+              </div>
+              <span className="-rotate-3 inline-block font-zine text-[11px] leading-tight text-[#14489B] sm:text-xs">
+                100% AI
+                <br />
+                POWERED
               </span>
-              <span className="rotate-2 inline-block font-zine text-xs leading-tight text-[#14489B]">
-                NO ENDLESS SCROLLING
+              <span className="rotate-2 inline-block font-zine text-[11px] leading-tight text-[#14489B] sm:text-xs">
+                NO ENDLESS
+                <br />
+                SCROLLING
               </span>
-              <span className="-rotate-2 inline-block font-zine text-xs leading-tight text-[#14489B]">
-                JUST CHAT, WE DELIVER
+              <span className="-rotate-2 inline-block font-zine text-[11px] leading-tight text-[#14489B] sm:text-xs">
+                JUST CHAT,
+                <br />
+                WE DELIVER
               </span>
             </div>
           </div>
 
-          <p className="font-zine mt-4 max-w-xs text-lg leading-snug tracking-wide text-[#16243D] sm:text-xl">
+          <p className="font-zine mt-4 max-w-[330px] text-lg leading-snug tracking-wide text-[#16243D] sm:text-xl">
             THE AI FOOD-ORDERING REVOLUTION: YOUR WISH IS OUR DISH.
           </p>
 
-          {/* Torn-paper prompt input */}
+          {/* Unified Torn-Paper Composite Slab: Prompt Input + MANIFEST DISH CTA + Pixel Cursor */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleHeroManifest();
             }}
-            className="mt-5 space-y-3"
+            className="zine-torn-slab relative mt-5 -rotate-[0.7deg] rounded-xl p-3 transition-transform focus-within:rotate-0 sm:p-3.5"
           >
-            <div className="zine-torn-box relative -rotate-[0.6deg] rounded-xl p-2.5 transition-transform focus-within:rotate-0">
+            <div className="zine-torn-box rounded-lg p-2.5">
               <div className="flex items-start gap-2">
                 <button
                   type="button"
@@ -864,20 +876,29 @@ export function GenieWorkspace() {
               </div>
             </div>
 
-            <motion.button
-              whileHover={{ scale: 1.015 }}
-              whileTap={{ scale: 0.97 }}
-              type="submit"
-              disabled={!ready || isBusy}
-              className="zine-btn-yellow font-zine flex w-full items-center justify-center gap-2 rounded-full py-3 text-base tracking-wider disabled:opacity-50"
-            >
-              <span>{isBusy ? 'MANIFESTING…' : 'MANIFEST DISH'}</span>
-              <Sparkles className="h-4 w-4" strokeWidth={2.6} />
-            </motion.button>
+            <div className="relative mt-3">
+              <motion.button
+                whileHover={{ scale: 1.015 }}
+                whileTap={{ scale: 0.97 }}
+                type="submit"
+                disabled={!ready || isBusy}
+                className="zine-btn-yellow font-zine flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-base tracking-wider disabled:opacity-50"
+              >
+                <span>{isBusy ? 'MANIFESTING…' : 'MANIFEST DISH'}</span>
+                <Sparkles className="h-4 w-4" strokeWidth={2.6} />
+              </motion.button>
+              <motion.div
+                animate={{ x: [0, -3, 0], y: [0, -3, 0] }}
+                transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -bottom-4 right-1 z-20 hidden sm:block"
+              >
+                <PixelCursor className="h-8 w-8 drop-shadow-[1px_1px_0_rgba(255,255,255,0.9)]" />
+              </motion.div>
+            </div>
           </form>
 
           {/* Weather & Quick Zine Chips */}
-          <div className="mt-4 flex flex-wrap gap-1.5">
+          <div className="mt-5 flex flex-wrap gap-1.5">
             {weather && (
               <span className="inline-flex items-center rounded-full border-[1.5px] border-[#14489B] bg-[#14489B] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#FDB813]">
                 {weather.city} · {weather.weatherLabel}
@@ -901,42 +922,63 @@ export function GenieWorkspace() {
         {/* CENTER COLUMN — Taped GENIE ORDER TICKET (Live Cart & Checkout Receipt!) */}
         <motion.div
           ref={ticketRef}
-          initial={{ opacity: 0, y: 24, rotate: -3 }}
-          animate={{ opacity: 1, y: 0, rotate: -1.6 }}
+          initial={{ opacity: 0, y: 24, rotate: 2.5 }}
+          animate={{ opacity: 1, y: 0, rotate: 1.1 }}
           whileHover={{ rotate: 0, y: -3 }}
           transition={{ type: 'spring', stiffness: 200, damping: 20, delay: 0.1 }}
-          className="relative mx-auto w-full max-w-sm lg:col-span-4 xl:mt-4"
+          className="relative mx-auto w-full max-w-[355px] lg:col-span-4 xl:col-span-1"
         >
-          {/* Masking Tape Corners */}
-          <div className="zine-tape pointer-events-none absolute -right-4 -top-2 z-20 h-6 w-16 rotate-[28deg]" />
-          <div className="zine-tape pointer-events-none absolute -bottom-2 -left-4 z-20 h-6 w-16 rotate-[32deg]" />
+          {/* Authentic Diagonal Masking Tape Strips */}
+          <div className="zine-tape pointer-events-none absolute -right-5 -top-1 z-20 h-7 w-20 rotate-[32deg]" />
+          <div className="zine-tape pointer-events-none absolute -bottom-1 -left-5 z-20 h-7 w-20 rotate-[36deg]" />
 
-          <div className="zine-receipt rounded-sm px-5 py-6">{renderOrderTicketBody()}</div>
+          <div className="zine-receipt rounded-sm px-5 py-6 sm:px-6">{renderOrderTicketBody()}</div>
         </motion.div>
 
-        {/* RIGHT COLUMN — Live Interactive Genie Chat Phone Mockup + Floating Food Stickers + 01/02/03 */}
-        <div className="relative lg:col-span-4">
-          {/* Floating Risograph Food Stickers */}
-          <div className="pointer-events-none absolute -left-6 top-6 z-0 hidden xl:block">
-            <RamenSticker />
-          </div>
-          <div className="pointer-events-none absolute right-0 top-4 z-20 hidden xl:block">
-            <PizzaSticker />
-          </div>
-          <div className="pointer-events-none absolute -left-5 bottom-24 z-0 hidden xl:block">
-            <BobaSticker />
-          </div>
-          <div className="pointer-events-none absolute right-0 bottom-28 z-20 hidden xl:block">
-            <DumplingSticker />
-          </div>
+        {/* RIGHT COLUMN — Tilted Phone Collage + Colorful Food Stickers + Overlapping 01/02/03 */}
+        <div className="relative mx-auto w-full max-w-[460px] lg:col-span-4 xl:col-span-1 xl:max-w-none">
+          {/* Playful Geometric Zine Paper Swatches behind Collage */}
+          <div
+            className="pointer-events-none absolute left-6 top-16 z-0 hidden h-28 w-24 -rotate-12 rounded-sm bg-[#FDB813]/75 sm:block"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute right-8 top-28 z-0 hidden h-24 w-28 rotate-12 rounded-sm bg-[#14489B]/15 sm:block"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute bottom-28 left-10 z-0 hidden h-20 w-24 rotate-[16deg] rounded-sm bg-[#14489B]/80 sm:block"
+            aria-hidden="true"
+          />
 
-          {/* Interactive Phone Frame */}
-          <motion.section
-            initial={{ opacity: 0, y: 28, rotate: 2.5 }}
-            animate={{ opacity: 1, y: 0, rotate: 0.8 }}
-            transition={{ type: 'spring', stiffness: 180, damping: 22, delay: 0.16 }}
-            className="relative z-10 mx-auto flex h-[500px] w-full max-w-[390px] flex-col overflow-hidden rounded-[28px] border-[4px] border-[#14489B] bg-[#FFFDF8] shadow-[6px_6px_0_rgba(20,72,155,0.28)] sm:h-[520px]"
-          >
+          {/* Compact Non-Clipping Sticker Collage Framing the Phone */}
+          <div className="relative px-0 sm:px-8 xl:px-10">
+            <div className="pointer-events-none absolute left-0 top-10 z-20 hidden sm:block">
+              <RamenSticker className="h-16 w-16" />
+            </div>
+            <div className="pointer-events-none absolute -left-1 top-36 z-20 hidden sm:block">
+              <TacoSticker className="h-12 w-16" />
+            </div>
+            <div className="pointer-events-none absolute bottom-8 left-1 z-20 hidden sm:block">
+              <BobaSticker className="h-16 w-14" />
+            </div>
+            <div className="pointer-events-none absolute right-0 top-6 z-20 hidden sm:block">
+              <BurgerSticker className="h-16 w-16" />
+            </div>
+            <div className="pointer-events-none absolute right-0 top-36 z-20 hidden sm:block">
+              <PizzaSticker className="h-16 w-16" />
+            </div>
+            <div className="pointer-events-none absolute bottom-10 right-0 z-20 hidden sm:block">
+              <DumplingSticker className="h-14 w-18" />
+            </div>
+
+            {/* Interactive Phone Frame */}
+            <motion.section
+              initial={{ opacity: 0, y: 28, rotate: 2.5 }}
+              animate={{ opacity: 1, y: 0, rotate: 1.4 }}
+              transition={{ type: 'spring', stiffness: 180, damping: 22, delay: 0.16 }}
+              className="relative z-10 mx-auto flex h-[470px] w-full max-w-[330px] flex-col overflow-hidden rounded-[28px] border-[4px] border-[#14489B] bg-[#FFFDF8] shadow-[6px_6px_0_rgba(20,72,155,0.28)] sm:h-[490px]"
+            >
             {/* Phone Notch & App Header */}
             <div className="flex shrink-0 flex-col border-b-2 border-[#14489B]/15 bg-[#14489B] px-3.5 pb-2.5 pt-2 text-white">
               <div className="mx-auto mb-1.5 h-1.5 w-16 rounded-full bg-white/30" />
@@ -1123,17 +1165,18 @@ export function GenieWorkspace() {
               </button>
             </form>
           </motion.section>
+          </div>
 
-          {/* 01 / 02 / 03 Zine Steps Strip */}
-          <div className="mt-4 grid grid-cols-3 gap-2">
+          {/* 01 / 02 / 03 Tilted Zine Steps Strip overlapping collage bottom */}
+          <div className="relative z-30 -mt-3 grid grid-cols-3 gap-2.5 px-1 sm:-mt-4">
             {[
-              { num: '01 /', title: 'SPEAK YOUR CRAVING', sub: 'Voice or text', bg: 'bg-[#FFFDF8]' },
-              { num: '02 /', title: 'GENIE AI CURATES', sub: 'Safe local match', bg: 'bg-[#FDB813]/85' },
-              { num: '03 /', title: 'DISPATCH IN 20 MIN', sub: 'Live SSE tracking', bg: 'bg-[#FFFDF8]' },
+              { num: '01 /', title: 'SPEAK YOUR CRAVING', sub: 'Voice or text', bg: 'bg-[#FFFDF8]', tilt: '-rotate-2' },
+              { num: '02 /', title: 'GENIE AI CURATES', sub: 'Safe local match', bg: 'bg-[#FDB813]', tilt: 'rotate-1' },
+              { num: '03 /', title: 'DISPATCH IN 20 MIN', sub: 'Live SSE tracking', bg: 'bg-[#FFFDF8]', tilt: '-rotate-1' },
             ].map((step) => (
               <div
                 key={step.num}
-                className={`${step.bg} rounded-lg border-2 border-[#14489B] p-2 shadow-[2.5px_2.5px_0_#14489B]`}
+                className={`${step.bg} ${step.tilt} rounded-lg border-2 border-[#14489B] p-2.5 shadow-[3px_3px_0_#14489B] transition-transform hover:rotate-0 hover:-translate-y-0.5`}
               >
                 <div className="font-zine text-sm text-[#14489B]">{step.num}</div>
                 <div className="font-zine text-[11px] leading-tight text-[#14489B]">{step.title}</div>
