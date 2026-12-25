@@ -36,8 +36,16 @@ export async function POST(req: Request) {
     messages: await convertToModelMessages(messages),
     tools: buildAgentTools(profile),
     stopWhen: stepCountIs(10),
+    maxRetries: 3,
     ...(viaGateway ? { providerOptions: { gateway: { models: [fallbackModel] } } } : {}),
   });
 
-  return result.toUIMessageStreamResponse();
+  return result.toUIMessageStreamResponse({
+    onError: (err) => {
+      const msg = err instanceof Error ? err.message : 'Temporary model error';
+      return /503|high demand|unavailable|429|quota/i.test(msg)
+        ? 'Gemini is temporarily busy (503/429). Click Retry below — your cart changes were saved.'
+        : msg;
+    },
+  });
 }

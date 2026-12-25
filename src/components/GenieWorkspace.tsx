@@ -79,6 +79,55 @@ interface ToolPartLike {
   output?: Record<string, unknown>;
 }
 
+function renderInlineMarkdown(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((segment, i) => {
+    if (segment.startsWith('**') && segment.endsWith('**')) {
+      return (
+        <strong key={i} className="font-semibold">
+          {segment.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (segment.startsWith('`') && segment.endsWith('`')) {
+      return (
+        <code key={i} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[12px] text-slate-800">
+          {segment.slice(1, -1)}
+        </code>
+      );
+    }
+    return segment;
+  });
+}
+
+function FormattedText({ text }: { text: string }) {
+  const lines = text.split('\n');
+  return (
+    <div className="space-y-1">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={idx} className="h-1" />;
+        if (trimmed.startsWith('### ')) {
+          return (
+            <h4 key={idx} className="pt-1 font-display text-xs font-bold uppercase tracking-wide text-slate-700">
+              {renderInlineMarkdown(trimmed.slice(4))}
+            </h4>
+          );
+        }
+        if (/^[-*]\s+/.test(trimmed)) {
+          return (
+            <div key={idx} className="flex gap-1.5 pl-1">
+              <span className="text-[#EA580C]">•</span>
+              <span>{renderInlineMarkdown(trimmed.replace(/^[-*]\s+/, ''))}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderInlineMarkdown(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 function ToolTraceCard({ part }: { part: ToolPartLike }) {
   const [open, setOpen] = useState(false);
   const toolName = part.type.startsWith('tool-') ? part.type.slice(5) : part.type;
@@ -161,7 +210,7 @@ export function GenieWorkspace() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat' }), []);
-  const { messages, sendMessage, status, error } = useChat({ transport });
+  const { messages, sendMessage, regenerate, status, error } = useChat({ transport });
   const isBusy = status === 'streaming' || status === 'submitted';
 
   const refreshCart = useCallback(async () => {
@@ -349,13 +398,13 @@ export function GenieWorkspace() {
             <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C]" />
             <span className="truncate font-display text-sm font-semibold text-slate-900">Genie Ordering Agent</span>
             {weather && (
-              <span className="whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 font-mono text-[10px] text-[#EA580C] sm:text-[11px]">
+              <span className="hidden whitespace-nowrap rounded-full bg-orange-50 px-2 py-0.5 font-mono text-[11px] text-[#EA580C] sm:inline-flex">
                 {weather.city} · {weather.weatherLabel}
                 {weather.tempC !== null ? ` ${weather.tempC}°C` : ''}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setSpeakReplies((s) => !s)}
@@ -368,7 +417,7 @@ export function GenieWorkspace() {
             <button
               type="button"
               onClick={() => setMobileCartOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white lg:hidden"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-medium text-white lg:hidden"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               Cart ({cart?.items.length ?? 0})
@@ -436,10 +485,12 @@ export function GenieWorkspace() {
               >
                 {m.parts.map((part, idx) => {
                   if (part.type === 'text') {
-                    return (
+                    return m.role === 'user' ? (
                       <div key={idx} className="whitespace-pre-wrap">
                         {part.text}
                       </div>
+                    ) : (
+                      <FormattedText key={idx} text={part.text} />
                     );
                   }
                   if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
@@ -459,8 +510,15 @@ export function GenieWorkspace() {
           )}
 
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
-              {error.message || 'Chat request failed. Check your AI_GATEWAY_API_KEY configuration.'}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+              <span>{error.message || 'Temporary model error. Click Retry to continue.'}</span>
+              <button
+                type="button"
+                onClick={() => regenerate()}
+                className="rounded-lg bg-red-700 px-2.5 py-1 font-semibold text-white hover:bg-red-800"
+              >
+                Retry
+              </button>
             </div>
           )}
         </div>
