@@ -282,7 +282,7 @@ export function GenieWorkspace() {
   // Persist chat across tab switches and sync cart/preview/order state when Genie finishes
   useEffect(() => {
     if (!ready) return;
-    if (profileId && status === 'ready') {
+    if (profileId && !isBusy) {
       try {
         sessionStorage.setItem(`twiggy_chat_v1:${profileId}`, JSON.stringify(messages.slice(-30)));
       } catch {
