@@ -6,11 +6,14 @@ import {
   Check,
   Copy,
   Lightbulb,
+  Minus,
+  Plus,
   Search,
   Settings,
   ShieldAlert,
   ShoppingCart,
   Sparkles,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -35,6 +38,7 @@ interface GroupItem {
 
 interface GroupedBasketRow {
   key: string;
+  item_ids: string[];
   member_name: string;
   dish_id: string;
   dish_name: string;
@@ -117,9 +121,11 @@ export default function GroupOrderPage() {
       if (existing) {
         existing.quantity += item.quantity;
         existing.line_total = existing.quantity * price;
+        existing.item_ids.push(item.id);
       } else {
         map.set(key, {
           key,
+          item_ids: [item.id],
           member_name: item.member_name,
           dish_id: item.dish_id,
           dish_name: item.dishes?.name ?? item.dish_id,
@@ -133,7 +139,7 @@ export default function GroupOrderPage() {
   }, [items]);
 
   const members = useMemo(() => {
-    const set = new Set<string>(['Host (You)']);
+    const set = new Set<string>();
     for (const i of items) {
       if (i.member_name?.trim()) set.add(i.member_name.trim());
     }
@@ -207,7 +213,29 @@ export default function GroupOrderPage() {
     await loadGroup();
   };
 
-  const handleHostCheckout = async () => {
+  const handleUpdateGroupItem = async (row: GroupedBasketRow, nextQty: number) => {
+    setMsg(null);
+    if (nextQty <= 0) {
+      await Promise.all(
+        row.item_ids.map((id) =>
+          fetch(`/api/group/${code}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'update_item', item_id: id, quantity: 0 }),
+          }),
+        ),
+      );
+    } else {
+      await fetch(`/api/group/${code}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'update_item', item_id: row.item_ids[0], quantity: nextQty }),
+      });
+    }
+    await loadGroup();
+  };
+
+  const handleGroupCheckout = async () => {
     setMsg(null);
     setCheckingOut(true);
     try {
@@ -219,14 +247,19 @@ export default function GroupOrderPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMsg({ text: data.error || 'Failed to import into host cart.', tone: 'error' });
+        setMsg({ text: data.error || 'Failed to import into checkout cart.', tone: 'error' });
         return;
       }
       if (data.blocked_items?.length) {
         setMsg({ text: `Some items blocked for safety: ${data.blocked_items.join('; ')}`, tone: 'error' });
         return;
       }
-      router.push('/');
+      try {
+        sessionStorage.setItem('twiggy_active_group', code);
+      } catch {
+        // ignore storage errors
+      }
+      router.push(`/?group=${encodeURIComponent(code)}`);
     } finally {
       setCheckingOut(false);
     }
@@ -323,12 +356,12 @@ export default function GroupOrderPage() {
           </button>
           <button
             type="button"
-            onClick={handleHostCheckout}
+            onClick={handleGroupCheckout}
             disabled={checkingOut || items.length === 0}
             className="zine-btn-yellow font-zine inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs tracking-wide disabled:opacity-45"
           >
             <ShoppingCart className="h-3.5 w-3.5" />
-            {checkingOut ? 'IMPORTING…' : `HOST CHECKOUT (₹${grandTotal})`}
+            {checkingOut ? 'IMPORTING…' : `CHECKOUT GROUP (₹${grandTotal})`}
           </button>
         </div>
       </div>
@@ -363,20 +396,24 @@ export default function GroupOrderPage() {
               GROUP MEMBERS ({members.length})
             </div>
             <div className="grid grid-cols-2 gap-2 p-3">
-              {members.map((m, idx) => (
-                <div
-                  key={m}
-                  className="rounded-xl border-2 border-[#14489B] bg-[#FAF5EA] p-2 text-center shadow-[2px_2px_0_rgba(20,72,155,0.18)]"
-                >
-                  <div className="mx-auto mb-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#14489B] bg-[#14489B] font-zine text-xs text-[#FDB813]">
-                    {m.slice(0, 1).toUpperCase()}
+              {members.length === 0 ? (
+                <p className="col-span-2 text-center text-[11px] font-medium text-[#14489B]/70">
+                  Add a dish to join this group!
+                </p>
+              ) : (
+                members.map((m) => (
+                  <div
+                    key={m}
+                    className="rounded-xl border-2 border-[#14489B] bg-[#FAF5EA] p-2 text-center shadow-[2px_2px_0_rgba(20,72,155,0.18)]"
+                  >
+                    <div className="mx-auto mb-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#14489B] bg-[#14489B] font-zine text-xs text-[#FDB813]">
+                      {m.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="truncate text-[11px] font-bold text-[#14489B]">{m}</div>
+                    <div className="mt-0.5 font-mono text-[9px] font-bold text-emerald-700">MEMBER ✓</div>
                   </div>
-                  <div className="truncate text-[11px] font-bold text-[#14489B]">{m}</div>
-                  <div className="mt-0.5 font-mono text-[9px] font-bold text-emerald-700">
-                    {idx === 0 ? 'HOST ✓' : 'READY ✓'}
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -563,13 +600,41 @@ export default function GroupOrderPage() {
                     key={row.key}
                     className="flex items-center justify-between gap-2 rounded-xl border-[1.5px] border-[#14489B]/35 bg-[#FAF5EA] px-3 py-2 text-xs"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-bold text-[#16243D]">
                         {row.quantity}× {row.dish_name}
                       </p>
-                      <p className="font-mono text-[10px] text-[#14489B]/75">Added by {row.member_name}</p>
+                      <p className="font-mono text-[10px] text-[#14489B]/75">
+                        {row.member_name} · ₹{row.line_total}
+                      </p>
                     </div>
-                    <span className="shrink-0 font-mono font-bold text-[#14489B]">₹{row.line_total}</span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateGroupItem(row, row.quantity - 1)}
+                        aria-label={`Decrease ${row.dish_name}`}
+                        className="flex h-5 w-5 items-center justify-center rounded border border-[#14489B] bg-white text-[#14489B] hover:bg-[#FDB813]/30"
+                      >
+                        <Minus className="h-2.5 w-2.5" />
+                      </button>
+                      <span className="w-4 text-center font-mono text-[11px] font-bold">{row.quantity}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateGroupItem(row, row.quantity + 1)}
+                        aria-label={`Increase ${row.dish_name}`}
+                        className="flex h-5 w-5 items-center justify-center rounded border border-[#14489B] bg-white text-[#14489B] hover:bg-[#FDB813]/30"
+                      >
+                        <Plus className="h-2.5 w-2.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateGroupItem(row, 0)}
+                        aria-label={`Remove ${row.dish_name}`}
+                        className="ml-0.5 flex h-5 w-5 items-center justify-center rounded border border-red-400 bg-white text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -599,7 +664,7 @@ export default function GroupOrderPage() {
 
             <button
               type="button"
-              onClick={handleHostCheckout}
+              onClick={handleGroupCheckout}
               disabled={checkingOut || items.length === 0}
               className="zine-btn-yellow font-zine w-full rounded-full py-2.5 text-sm tracking-wider disabled:opacity-45"
             >

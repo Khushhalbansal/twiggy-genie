@@ -57,17 +57,42 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   const db = getSupabaseAdmin();
   const body = await req.json().catch(() => ({}));
 
-  // Host action: merge group items into host cart for snapshot-locked checkout
+  // Equal-member action: any member can update or delete an item in the shared basket
+  if (body.action === 'update_item') {
+    const itemId = String(body.item_id ?? '').trim();
+    const qty = Number(body.quantity);
+    if (!itemId || !Number.isFinite(qty)) {
+      return NextResponse.json({ error: 'Invalid item update payload.' }, { status: 400 });
+    }
+    const { data: group } = await db.from('group_orders').select('status').eq('code', code).maybeSingle();
+    if (!group || group.status !== 'OPEN') {
+      return NextResponse.json({ error: 'Group order is closed.' }, { status: 400 });
+    }
+    if (qty <= 0) {
+      const { error } = await db.from('group_order_items').delete().eq('id', itemId).eq('group_code', code);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ ok: true, deleted: true });
+    }
+    const { error } = await db
+      .from('group_order_items')
+      .update({ quantity: Math.min(50, Math.round(qty)) })
+      .eq('id', itemId)
+      .eq('group_code', code);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
+  // Equal-member action: any group member can import the shared basket into checkout cart
   if (body.action === 'checkout_into_cart') {
     const profile = await resolveAuthContext(req);
     if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { data: group } = await db.from('group_orders').select('*').eq('code', code).maybeSingle();
-    if (!group || group.host_user_id !== profile.id) {
-      return NextResponse.json({ error: 'Only the group host can import into checkout cart.' }, { status: 403 });
+    if (!group) {
+      return NextResponse.json({ error: 'Group order not found.' }, { status: 404 });
     }
     if (group.status !== 'OPEN') {
-      return NextResponse.json({ error: 'Group order is already closed or ordered.' }, { status: 400 });
+      return NextResponse.json({ error: 'Group order is closed.' }, { status: 400 });
     }
 
     const { data: items } = await db.from('group_order_items').select('*').eq('group_code', code);
@@ -80,7 +105,7 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
       if (!res.ok) blocked.push(res.blocked_reason ?? item.dish_id);
     }
 
-    await db.from('group_orders').update({ status: 'ORDERED' }).eq('code', code);
+    // Keep group OPEN so members can click "Return to Group" to keep editing before placing order
     return NextResponse.json({ ok: true, blocked_items: blocked });
   }
 

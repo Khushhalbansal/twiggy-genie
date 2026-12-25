@@ -246,6 +246,10 @@ export function GenieWorkspace() {
   const [speakReplies, setSpeakReplies] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [activeGroupCode, setActiveGroupCode] = useState<string | null>(null);
+  const [showAddPicker, setShowAddPicker] = useState(false);
+  const [quickDishes, setQuickDishes] = useState<Array<{ id: string; name: string; price: number; restaurant_name?: string }>>([]);
+  const [loadingQuickDishes, setLoadingQuickDishes] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const ticketRef = useRef<HTMLDivElement | null>(null);
 
@@ -296,6 +300,14 @@ export function GenieWorkspace() {
       if (pid) {
         setProfileId(pid);
         try {
+          const urlGroup = new URLSearchParams(window.location.search).get('group');
+          if (urlGroup) {
+            setActiveGroupCode(urlGroup);
+            sessionStorage.setItem('twiggy_active_group', urlGroup);
+          } else {
+            const savedGroup = sessionStorage.getItem('twiggy_active_group');
+            if (savedGroup) setActiveGroupCode(savedGroup);
+          }
           const raw = sessionStorage.getItem(`twiggy_chat_v1:${pid}`);
           if (raw) {
             const parsed = JSON.parse(raw);
@@ -486,6 +498,58 @@ export function GenieWorkspace() {
     await refreshCart();
   };
 
+  const toggleAddPicker = async () => {
+    const next = !showAddPicker;
+    setShowAddPicker(next);
+    if (!next) return;
+    setLoadingQuickDishes(true);
+    try {
+      if (cart?.restaurant?.id) {
+        const res = await fetch(`/api/restaurants/${cart.restaurant.id}/menu?safe_for_user=true`);
+        if (res.ok) {
+          const d = await res.json();
+          setQuickDishes(
+            (d.dishes ?? []).slice(0, 8).map((item: { id: string; name: string; price: number }) => ({
+              id: item.id,
+              name: item.name,
+              price: item.price,
+            })),
+          );
+        }
+      } else {
+        const res = await fetch('/api/restaurants?limit=3');
+        if (res.ok) {
+          const d = await res.json();
+          const flattened: Array<{ id: string; name: string; price: number; restaurant_name?: string }> = [];
+          for (const r of d.restaurants ?? []) {
+            for (const dish of (r.matching_dishes ?? []).slice(0, 2)) {
+              flattened.push({ id: dish.id, name: dish.name, price: dish.price, restaurant_name: r.name });
+            }
+          }
+          setQuickDishes(flattened.slice(0, 6));
+        }
+      }
+    } finally {
+      setLoadingQuickDishes(false);
+    }
+  };
+
+  const quickAddDish = async (dishId: string) => {
+    setCheckoutMsg(null);
+    setPreview(null);
+    const res = await fetch('/api/cart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dish_id: dishId, quantity: 1, mode: 'add' }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) {
+      setCheckoutMsg(d.blocked_reason || d.error || 'Could not add dish.');
+      return;
+    }
+    await refreshCart();
+  };
+
   const handleClearCart = async () => {
     setPreview(null);
     setCheckoutMsg(null);
@@ -537,6 +601,12 @@ export function GenieWorkspace() {
       setPreview(null);
       setHighValueAck(false);
       setMobileCartOpen(false);
+      setActiveGroupCode(null);
+      try {
+        sessionStorage.removeItem('twiggy_active_group');
+      } catch {
+        // ignore
+      }
       await refreshCart();
       setLiveOrder({
         order_id: data.order_id,
@@ -587,6 +657,31 @@ export function GenieWorkspace() {
   const renderOrderTicketBody = () => (
     <div className="font-mono text-[#14489B]">
       {/* Receipt Header */}
+      {activeGroupCode && (
+        <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border-2 border-[#14489B] bg-[#FDB813]/35 px-2.5 py-1.5">
+          <Link
+            href={`/group/${activeGroupCode}`}
+            className="font-zine inline-flex items-center gap-1 text-[11px] tracking-wide text-[#14489B] hover:underline"
+          >
+            ← RETURN TO GROUP {activeGroupCode.slice(-4)}
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveGroupCode(null);
+              try {
+                sessionStorage.removeItem('twiggy_active_group');
+              } catch {
+                // ignore
+              }
+            }}
+            aria-label="Dismiss group link"
+            className="text-[11px] font-bold text-[#14489B]/70 hover:text-[#14489B]"
+          >
+            ×
+          </button>
+        </div>
+      )}
       <div className="border-b-2 border-dashed border-[#14489B]/40 pb-2 text-center">
         <div className="font-zine text-xl tracking-wide text-[#14489B] sm:text-2xl">
           GENIE ORDER TICKET {ticketNumber}
@@ -648,19 +743,58 @@ export function GenieWorkspace() {
         </div>
       ) : (
         <div className="space-y-2.5 py-3 text-[11px]">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
               <Clock className="h-3 w-3" /> ETA {cart.eta_minutes}m
             </span>
-            <button
-              type="button"
-              onClick={handleClearCart}
-              aria-label="Clear cart"
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold text-red-700 hover:bg-red-50"
-            >
-              <Trash2 className="h-3 w-3" /> Clear
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleAddPicker}
+                className="inline-flex items-center gap-0.5 rounded-full border border-[#14489B] bg-[#FDB813]/35 px-2 py-0.5 text-[10px] font-bold text-[#14489B] hover:bg-[#FDB813]/60"
+              >
+                <Plus className="h-2.5 w-2.5" /> Add Item
+              </button>
+              <button
+                type="button"
+                onClick={handleClearCart}
+                aria-label="Clear cart"
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold text-red-700 hover:bg-red-50"
+              >
+                <Trash2 className="h-3 w-3" /> Clear
+              </button>
+            </div>
           </div>
+
+          {showAddPicker && (
+            <div className="space-y-1.5 rounded-lg border-[1.5px] border-[#14489B] bg-[#FAF5EA] p-2">
+              <div className="flex items-center justify-between text-[10px] font-bold text-[#14489B]">
+                <span>QUICK ADD {cart.restaurant ? `· ${cart.restaurant.name.toUpperCase()}` : ''}</span>
+                <button type="button" onClick={() => setShowAddPicker(false)} className="underline">
+                  Close
+                </button>
+              </div>
+              {loadingQuickDishes ? (
+                <p className="text-[10px] text-slate-500">Loading safe dishes…</p>
+              ) : quickDishes.length === 0 ? (
+                <p className="text-[10px] text-slate-500">No extra safe dishes found.</p>
+              ) : (
+                <div className="max-h-28 space-y-1 overflow-y-auto">
+                  {quickDishes.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => quickAddDish(d.id)}
+                      className="flex w-full items-center justify-between gap-2 rounded bg-white px-2 py-1 text-left text-[10px] hover:bg-[#FDB813]/25"
+                    >
+                      <span className="truncate font-semibold text-[#16243D]">{d.name}</span>
+                      <span className="shrink-0 font-bold text-[#14489B]">+ ₹{d.price}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <ul className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
             {cart.items.map((item) => (
@@ -690,6 +824,14 @@ export function GenieWorkspace() {
                     className="flex h-5 w-5 items-center justify-center rounded border border-[#14489B] bg-white text-[#14489B] hover:bg-[#FDB813]/30"
                   >
                     <Plus className="h-2.5 w-2.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCartQty(item.dish_id, 0)}
+                    aria-label={`Remove ${item.name}`}
+                    className="ml-0.5 flex h-5 w-5 items-center justify-center rounded border border-red-400 bg-white text-red-700 hover:bg-red-50"
+                  >
+                    <Trash2 className="h-2.5 w-2.5" />
                   </button>
                 </div>
               </li>
