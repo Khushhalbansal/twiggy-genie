@@ -11,6 +11,7 @@ const PatchProfileBody = z.object({
   address: z.string().min(3).optional(),
   default_budget: z.number().positive().optional(),
   display_name: z.string().min(1).optional(),
+  avatar_url: z.string().optional(),
 });
 
 export async function GET(req: Request) {

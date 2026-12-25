@@ -1,4 +1,3 @@
-import { auth, currentUser } from '@clerk/nextjs/server';
 import { getSupabaseAdmin } from '@/lib/db/client';
 import { generateBearerToken, hashBearerToken } from '@/lib/policy/checkout';
 import { Diet, getCityCentroid, normalizeAllergens, normalizeCity, normalizeDiet } from '@/lib/policy/normalize';
@@ -8,6 +7,7 @@ export interface ProfileRecord {
   clerk_user_id: string | null;
   email: string | null;
   display_name: string | null;
+  avatar_url?: string | null;
   diet: Diet;
   allergens: string[];
   city: string;
@@ -16,14 +16,6 @@ export interface ProfileRecord {
   lng: number;
   default_budget: number;
   is_eval_user: boolean;
-}
-
-export function isClerkConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY &&
-      process.env.CLERK_SECRET_KEY &&
-      !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY.includes('pk_test_...'),
-  );
 }
 
 function extractHeaderBearer(req: Request): string | null {
@@ -58,59 +50,69 @@ async function resolveBearerToken(token: string): Promise<ProfileRecord | null> 
   return data.profiles as unknown as ProfileRecord;
 }
 
-/** Resolves authenticated user profile: Authorization header -> Clerk session -> guest cookie. */
+/** Resolves authenticated user profile from Authorization Bearer header OR HTTP-only session cookie. */
 export async function resolveAuthContext(req: Request): Promise<ProfileRecord | null> {
-  const db = getSupabaseAdmin();
   const headerBearer = extractHeaderBearer(req);
   if (headerBearer) return resolveBearerToken(headerBearer);
-
-  if (isClerkConfigured()) {
-    try {
-      const { userId } = await auth();
-      if (userId) {
-        const { data: existing } = await db
-          .from('profiles')
-          .select('*')
-          .eq('clerk_user_id', userId)
-          .maybeSingle();
-        if (existing) return existing as ProfileRecord;
-
-        const user = await currentUser();
-        const email = user?.emailAddresses?.[0]?.emailAddress ?? null;
-        const displayName =
-          [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || email || 'Twiggy User';
-        const centroid = getCityCentroid('Bengaluru');
-
-        const { data: created, error } = await db
-          .from('profiles')
-          .insert({
-            clerk_user_id: userId,
-            email,
-            display_name: displayName,
-            diet: 'veg',
-            allergens: [],
-            city: 'Bengaluru',
-            address: 'Indiranagar, Bengaluru',
-            lat: centroid.lat,
-            lng: centroid.lng,
-            default_budget: 500,
-            is_eval_user: false,
-          })
-          .select('*')
-          .single();
-
-        if (error) throw error;
-        return created as ProfileRecord;
-      }
-    } catch {
-      // fall through to guest cookie only if Clerk session lookup fails
-    }
-  }
 
   const cookieBearer = extractCookieBearer(req);
   if (cookieBearer) return resolveBearerToken(cookieBearer);
 
   return null;
+}
+
+/** Mints a session bearer token for an existing profile (used by Supabase Auth login/signup). */
+export async function mintSessionForProfile(userId: string, label = 'session'): Promise<string> {
+  const db = getSupabaseAdmin();
+  const token = generateBearerToken();
+  const tokenHash = hashBearerToken(token);
+  const { error } = await db.from('api_tokens').insert({
+    user_id: userId,
+    token_hash: tokenHash,
+    label,
+  });
+  if (error) throw error;
+  return token;
+}
+
+/** Finds or creates a profile linked to a Supabase Auth user email. */
+export async function findOrCreateAuthProfile(input: {
+  email: string;
+  displayName?: string;
+  avatarUrl?: string;
+}): Promise<ProfileRecord> {
+  const db = getSupabaseAdmin();
+  const email = input.email.trim().toLowerCase();
+
+  const { data: existing } = await db
+    .from('profiles')
+    .select('*')
+    .eq('email', email)
+    .maybeSingle();
+
+  if (existing) return existing as ProfileRecord;
+
+  const centroid = getCityCentroid('Bengaluru');
+  const { data: created, error } = await db
+    .from('profiles')
+    .insert({
+      email,
+      display_name: input.displayName?.trim() || email.split('@')[0],
+      avatar_url: input.avatarUrl ?? '/images/avatars/avatar-1.jpg',
+      diet: 'veg',
+      allergens: [],
+      city: 'Bengaluru',
+      address: 'Indiranagar, Bengaluru',
+      lat: centroid.lat,
+      lng: centroid.lng,
+      default_budget: 500,
+      is_eval_user: false,
+    })
+    .select('*')
+    .single();
+
+  if (error || !created) throw error ?? new Error('Failed to create user profile');
+  return created as ProfileRecord;
 }
 
 /** Required contract: POST /api/eval/token creates an isolated fresh user + profile + bearer token. */
@@ -136,7 +138,7 @@ export async function createProfileAndToken(input: {
   const { data: profile, error: profErr } = await db
     .from('profiles')
     .insert({
-      display_name: input.displayName ?? (input.isEvalUser ? 'Eval User' : 'Guest User'),
+      display_name: input.displayName ?? (input.isEvalUser ? 'Eval User' : 'Guest Explorer'),
       diet,
       allergens,
       city,
@@ -151,15 +153,7 @@ export async function createProfileAndToken(input: {
 
   if (profErr || !profile) throw profErr ?? new Error('Failed to create profile');
 
-  const token = generateBearerToken();
-  const tokenHash = hashBearerToken(token);
-  const { error: tokErr } = await db.from('api_tokens').insert({
-    user_id: profile.id,
-    token_hash: tokenHash,
-    label: input.isEvalUser ? 'eval' : 'session',
-  });
-
-  if (tokErr) throw tokErr;
+  const token = await mintSessionForProfile(profile.id, input.isEvalUser ? 'eval' : 'session');
   return { token, profile: profile as ProfileRecord };
 }
 
@@ -172,6 +166,7 @@ export async function updateUserProfile(
     address?: string;
     default_budget?: number;
     display_name?: string;
+    avatar_url?: string;
   },
 ): Promise<ProfileRecord> {
   const db = getSupabaseAdmin();
@@ -193,7 +188,8 @@ export async function updateUserProfile(
   if (patch.default_budget !== undefined && patch.default_budget > 0) {
     update.default_budget = Math.round(patch.default_budget);
   }
-  if (patch.display_name !== undefined) update.display_name = patch.display_name.trim();
+  if (patch.display_name !== undefined && patch.display_name.trim()) update.display_name = patch.display_name.trim();
+  if (patch.avatar_url !== undefined) update.avatar_url = patch.avatar_url;
 
   const { data, error } = await db
     .from('profiles')

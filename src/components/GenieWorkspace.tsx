@@ -604,6 +604,8 @@ export function GenieWorkspace() {
       setActiveGroupCode(null);
       try {
         sessionStorage.removeItem('twiggy_active_group');
+        localStorage.removeItem('twiggy_active_group');
+        window.dispatchEvent(new Event('twiggy:group-updated'));
       } catch {
         // ignore
       }

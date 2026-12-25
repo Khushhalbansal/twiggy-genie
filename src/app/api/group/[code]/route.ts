@@ -57,6 +57,21 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   const db = getSupabaseAdmin();
   const body = await req.json().catch(() => ({}));
 
+  // Toggle a member's green "Ready" signal for the group order
+  if (body.action === 'toggle_ready') {
+    const member = String(body.member_name ?? '').trim();
+    if (!member) return NextResponse.json({ error: 'Missing member_name.' }, { status: 400 });
+    const { data: group } = await db.from('group_orders').select('ready_members').eq('code', code).maybeSingle();
+    if (!group) return NextResponse.json({ error: 'Group order not found.' }, { status: 404 });
+    const current = new Set<string>((group.ready_members as string[] | null) ?? []);
+    if (current.has(member)) current.delete(member);
+    else current.add(member);
+    const nextReady = [...current];
+    const { error } = await db.from('group_orders').update({ ready_members: nextReady }).eq('code', code);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, ready_members: nextReady });
+  }
+
   // Equal-member action: any member can update or delete an item in the shared basket
   if (body.action === 'update_item') {
     const itemId = String(body.item_id ?? '').trim();

@@ -3,13 +3,15 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Show, SignInButton, UserButton } from '@clerk/nextjs';
-import { ArrowUpRight, ShieldCheck, ShoppingCart } from 'lucide-react';
+import { ArrowUpRight, LogIn, ShieldCheck, ShoppingCart } from 'lucide-react';
 import { TwiggyLogo } from './TwiggyLogo';
 
 interface ProfileChip {
   city: string;
   diet: string;
+  email: string | null;
+  display_name: string | null;
+  avatar_url?: string | null;
   allergens: string[];
   default_budget: number;
 }
@@ -22,7 +24,7 @@ const NAV_LINKS = [
   { href: '/group/new', label: 'GROUP ORDER' },
 ];
 
-export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
+export function NavHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileChip | null>(null);
@@ -36,16 +38,31 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
       try {
         const urlGroup = new URLSearchParams(window.location.search).get('group');
         if (urlGroup) {
+          localStorage.setItem('twiggy_active_group', urlGroup);
           sessionStorage.setItem('twiggy_active_group', urlGroup);
           setActiveGroupCode(urlGroup);
-        } else {
-          setActiveGroupCode(sessionStorage.getItem('twiggy_active_group'));
+          return;
         }
+        const saved = localStorage.getItem('twiggy_active_group') || sessionStorage.getItem('twiggy_active_group');
+        setActiveGroupCode(saved);
       } catch {
         // ignore storage errors
       }
     };
-    syncActiveGroup();
+
+    const loadCartCount = () => {
+      fetch('/api/cart')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!active || !d) return;
+          const totalQty = Array.isArray(d.items)
+            ? d.items.reduce((s: number, i: { quantity?: number }) => s + (i.quantity ?? 1), 0)
+            : 0;
+          setCartCount(totalQty);
+        })
+        .catch(() => undefined);
+    };
+
     const loadProfile = () => {
       fetch('/api/profile')
         .then((r) => (r.ok ? r.json() : null))
@@ -65,19 +82,10 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
         })
         .catch(() => undefined);
     };
-    const loadCartCount = () => {
-      fetch('/api/cart')
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (!active || !d) return;
-          const totalQty = Array.isArray(d.items)
-            ? d.items.reduce((s: number, i: { quantity?: number }) => s + (i.quantity ?? 1), 0)
-            : 0;
-          setCartCount(totalQty);
-        })
-        .catch(() => undefined);
-    };
+
+    syncActiveGroup();
     loadProfile();
+
     const onCartEvent = (ev: Event) => {
       const detail = (ev as CustomEvent<{ count?: number }>).detail;
       if (typeof detail?.count === 'number') setCartCount(detail.count);
@@ -85,10 +93,12 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
     };
     window.addEventListener('twiggy:profile-updated', loadProfile);
     window.addEventListener('twiggy:cart-updated', onCartEvent);
+    window.addEventListener('twiggy:group-updated', syncActiveGroup);
     return () => {
       active = false;
       window.removeEventListener('twiggy:profile-updated', loadProfile);
       window.removeEventListener('twiggy:cart-updated', onCartEvent);
+      window.removeEventListener('twiggy:group-updated', syncActiveGroup);
     };
   }, [pathname]);
 
@@ -113,20 +123,20 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
     }
   };
 
+  const handleCartClick = () => {
+    if (pathname === '/') {
+      window.dispatchEvent(new Event('twiggy:open-cart'));
+    } else {
+      router.push('/');
+    }
+  };
+
   const dismissPrefTip = () => {
     setShowPrefTip(false);
     try {
       localStorage.setItem('twiggy_pref_tip_dismissed', '1');
     } catch {
       // ignore
-    }
-  };
-
-  const handleCartClick = () => {
-    if (pathname === '/') {
-      window.dispatchEvent(new Event('twiggy:open-cart'));
-    } else {
-      router.push('/');
     }
   };
 
@@ -190,23 +200,28 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
             CART ({cartCount})
           </button>
 
-          {clerkEnabled ? (
-            <>
-              <Show when="signed-in">
-                <UserButton />
-              </Show>
-              <Show when="signed-out">
-                <SignInButton mode="modal">
-                  <button
-                    type="button"
-                    className="rounded-full border-2 border-[#14489B] bg-[#FFFDF8] px-2.5 py-1 font-mono text-[11px] font-bold text-[#14489B] transition hover:bg-[#FDB813]/25"
-                  >
-                    Sign in
-                  </button>
-                </SignInButton>
-              </Show>
-            </>
-          ) : null}
+          {profile?.email ? (
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#14489B] bg-[#FFFDF8] p-0.5 pr-2.5 text-[11px] font-bold text-[#14489B] transition hover:bg-[#FDB813]/25"
+              title="Edit Profile & Avatar"
+            >
+              <img
+                src={profile.avatar_url || '/images/avatars/avatar-1.jpg'}
+                alt="Avatar"
+                className="h-7 w-7 rounded-full border border-[#14489B] object-cover"
+              />
+              <span className="hidden max-w-[72px] truncate sm:inline">{profile.display_name || 'Profile'}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 rounded-full border-2 border-[#14489B] bg-[#FFFDF8] px-3 py-1 font-zine text-xs tracking-wide text-[#14489B] transition hover:bg-[#FDB813]/25"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              SIGN IN
+            </Link>
+          )}
         </div>
       </div>
 

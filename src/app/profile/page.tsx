@@ -1,13 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Copy, KeyRound, Save, ShieldCheck } from 'lucide-react';
+import { Copy, KeyRound, LogOut, Save, ShieldCheck } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 const ALLERGENS = ['dairy', 'egg', 'gluten', 'peanut', 'shellfish', 'soy', 'tree_nut'];
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'];
 const DIETS = ['veg', 'jain', 'eggetarian', 'nonveg'];
+const AVATARS = [
+  { id: 'avatar-1', label: 'Noodle Foodie', url: '/images/avatars/avatar-1.jpg' },
+  { id: 'avatar-2', label: 'Spice Explorer', url: '/images/avatars/avatar-2.jpg' },
+  { id: 'avatar-3', label: 'Chef Shiba', url: '/images/avatars/avatar-3.jpg' },
+  { id: 'avatar-4', label: 'Boba Beat', url: '/images/avatars/avatar-4.jpg' },
+];
 
 export default function ProfilePage() {
+  const router = useRouter();
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState(AVATARS[0].url);
   const [diet, setDiet] = useState('veg');
   const [allergens, setAllergens] = useState<string[]>([]);
   const [city, setCity] = useState('Bengaluru');
@@ -29,6 +40,9 @@ export default function ProfilePage() {
       }
       if (body?.profile) {
         const { profile } = body;
+        setDisplayName(profile.display_name ?? '');
+        setEmail(profile.email ?? null);
+        setAvatarUrl(profile.avatar_url || AVATARS[0].url);
         setDiet(profile.diet);
         setAllergens(profile.allergens ?? []);
         setCity(profile.city);
@@ -48,7 +62,15 @@ export default function ProfilePage() {
     const res = await fetch('/api/profile', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ diet, allergens, city, address, default_budget: Number(budget) }),
+      body: JSON.stringify({
+        display_name: displayName.trim() || undefined,
+        avatar_url: avatarUrl,
+        diet,
+        allergens,
+        city,
+        address,
+        default_budget: Number(budget),
+      }),
     });
     if (res.ok) {
       setSavedMsg('Profile saved! Genie & MCP tools now enforce these constraints.');
@@ -91,11 +113,79 @@ export default function ProfilePage() {
         onSubmit={handleSave}
         className="space-y-4 rounded-2xl border-[2.5px] border-[#14489B] bg-[#FFFDF8] p-5 shadow-[5px_5px_0_#14489B]"
       >
-        <div className="flex items-center gap-2 border-b-2 border-[#14489B]/15 pb-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#14489B] bg-[#FDB813] text-[#14489B]">
-            <ShieldCheck className="h-4 w-4" />
-          </span>
-          <h1 className="font-zine text-xl tracking-wide text-[#14489B]">SAFETY &amp; DELIVERY PROFILE</h1>
+        <div className="flex items-center justify-between gap-2 border-b-2 border-[#14489B]/15 pb-2.5">
+          <div className="flex items-center gap-2">
+            <img
+              src={avatarUrl}
+              alt="Profile avatar"
+              className="h-10 w-10 rounded-full border-2 border-[#14489B] object-cover"
+            />
+            <div>
+              <h1 className="font-zine text-xl leading-none tracking-wide text-[#14489B]">
+                {displayName || 'SAFETY & DELIVERY PROFILE'}
+              </h1>
+              {email && <p className="font-mono text-[10px] text-[#14489B]/70">{email}</p>}
+            </div>
+          </div>
+          {email ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch('/api/auth/logout', { method: 'POST' });
+                window.dispatchEvent(new Event('twiggy:profile-updated'));
+                router.push('/login');
+              }}
+              className="inline-flex items-center gap-1 rounded-full border-2 border-[#14489B] bg-[#FAF5EA] px-2.5 py-1 font-zine text-[10px] text-[#14489B] hover:bg-red-50 hover:text-red-700"
+            >
+              <LogOut className="h-3 w-3" /> SIGN OUT
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => router.push('/login')}
+              className="inline-flex items-center gap-1 rounded-full border-2 border-[#14489B] bg-[#FDB813] px-2.5 py-1 font-zine text-[10px] text-[#14489B]"
+            >
+              SIGN IN
+            </button>
+          )}
+        </div>
+
+        <div>
+          <label className="block font-zine text-xs tracking-wide text-[#14489B]">CHOOSE YOUR AVATAR</label>
+          <div className="mt-1.5 grid grid-cols-4 gap-2">
+            {AVATARS.map((av) => (
+              <button
+                key={av.id}
+                type="button"
+                onClick={() => setAvatarUrl(av.url)}
+                className={`overflow-hidden rounded-xl border-2 bg-[#FAF5EA] p-0.5 transition ${
+                  avatarUrl === av.url
+                    ? 'border-[#14489B] ring-2 ring-[#FDB813]'
+                    : 'border-[#14489B]/25 opacity-75 hover:opacity-100'
+                }`}
+              >
+                <img src={av.url} alt={av.label} className="aspect-square w-full rounded-lg object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="profile-display-name" className="block font-zine text-xs tracking-wide text-[#14489B]">
+            DISPLAY NAME
+          </label>
+          <input
+            id="profile-display-name"
+            name="display_name"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder="Your name"
+            className="mt-1 w-full rounded-xl border-2 border-[#14489B] bg-[#FAF5EA] px-3 py-2 text-sm font-medium outline-none focus:bg-white"
+          />
+        </div>
+
+        <div className="hidden">
+          <ShieldCheck className="h-4 w-4" />
         </div>
 
         <div>

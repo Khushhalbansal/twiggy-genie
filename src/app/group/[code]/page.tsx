@@ -59,8 +59,12 @@ export default function GroupOrderPage() {
   const [group, setGroup] = useState<{
     code: string;
     title: string;
+    host_user_id?: string;
+    ready_members?: string[];
     restaurants: { id: string; name: string; city: string };
   } | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [readyMembers, setReadyMembers] = useState<string[]>([]);
   const [items, setItems] = useState<GroupItem[]>([]);
   const [menu, setMenu] = useState<GroupDish[]>([]);
   const [unionAllergens, setUnionAllergens] = useState<string[]>([]);
@@ -79,9 +83,16 @@ export default function GroupOrderPage() {
   const ensureAuth = async () => {
     const res = await fetch('/api/profile');
     const body = res.ok ? await res.json() : null;
-    if (!body?.profile) {
-      await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (body?.profile) {
+      setCurrentUserId(body.profile.id);
+      if (body.profile.display_name && body.profile.display_name !== 'Guest Explorer') {
+        setMemberName(body.profile.display_name);
+      }
+      return;
     }
+    const demoRes = await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const demoBody = demoRes.ok ? await demoRes.json() : null;
+    if (demoBody?.profile?.id) setCurrentUserId(demoBody.profile.id);
   };
 
   const loadGroup = useCallback(async () => {
@@ -94,14 +105,41 @@ export default function GroupOrderPage() {
       setMenu(d.menu ?? []);
       setUnionAllergens(d.union_allergens ?? []);
       setTotal(d.total ?? 0);
+      setReadyMembers(d.group?.ready_members ?? []);
+    }
+  }, [code, isNew]);
+
+  useEffect(() => {
+    if (!isNew && code) {
+      try {
+        localStorage.setItem('twiggy_active_group', code);
+        sessionStorage.setItem('twiggy_active_group', code);
+        window.dispatchEvent(new Event('twiggy:group-updated'));
+      } catch {
+        // ignore storage errors
+      }
     }
   }, [code, isNew]);
 
   useEffect(() => {
     let active = true;
-    ensureAuth().then(() => {
-      if (active) loadGroup();
-    });
+    const init = async () => {
+      const res = await fetch('/api/profile');
+      const body = res.ok ? await res.json() : null;
+      if (!active) return;
+      if (body?.profile) {
+        setCurrentUserId(body.profile.id);
+        if (body.profile.display_name && body.profile.display_name !== 'Guest Explorer') {
+          setMemberName(body.profile.display_name);
+        }
+      } else {
+        const demoRes = await fetch('/api/auth/demo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const demoBody = demoRes.ok ? await demoRes.json() : null;
+        if (active && demoBody?.profile?.id) setCurrentUserId(demoBody.profile.id);
+      }
+      if (active) await loadGroup();
+    };
+    init();
     if (isNew) return;
     // Live-sync teammate additions without manual page refresh
     const timer = setInterval(() => {
@@ -237,6 +275,19 @@ export default function GroupOrderPage() {
     await loadGroup();
   };
 
+  const handleToggleReady = async () => {
+    const name = memberName.trim() || 'Guest';
+    const res = await fetch(`/api/group/${code}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'toggle_ready', member_name: name }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setReadyMembers(data.ready_members ?? []);
+    }
+  };
+
   const handleGroupCheckout = async () => {
     setMsg(null);
     setCheckingOut(true);
@@ -257,7 +308,9 @@ export default function GroupOrderPage() {
         return;
       }
       try {
+        localStorage.setItem('twiggy_active_group', code);
         sessionStorage.setItem('twiggy_active_group', code);
+        window.dispatchEvent(new Event('twiggy:group-updated'));
       } catch {
         // ignore storage errors
       }
@@ -266,6 +319,11 @@ export default function GroupOrderPage() {
       setCheckingOut(false);
     }
   };
+
+  const activeMemberName = memberName.trim() || 'Guest';
+  const isMeReady = readyMembers.includes(activeMemberName);
+  const allReady = members.length > 0 && members.every((m) => readyMembers.includes(m));
+  const isCreator = Boolean(group?.host_user_id && currentUserId && group.host_user_id === currentUserId);
 
   if (isNew) {
     return (
@@ -358,12 +416,27 @@ export default function GroupOrderPage() {
           </button>
           <button
             type="button"
+            onClick={handleToggleReady}
+            className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#14489B] px-3.5 py-1.5 font-zine text-xs tracking-wide transition ${
+              isMeReady ? 'bg-emerald-600 text-white' : 'bg-[#FFFDF8] text-[#14489B] hover:bg-emerald-50'
+            }`}
+          >
+            {isMeReady ? '🟢 READY TO ORDER!' : "MARK I'M READY"}
+          </button>
+          <button
+            type="button"
             onClick={handleGroupCheckout}
-            disabled={checkingOut || items.length === 0}
+            disabled={checkingOut || items.length === 0 || (!allReady && !isCreator)}
             className="zine-btn-yellow font-zine inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs tracking-wide disabled:opacity-45"
           >
             <ShoppingCart className="h-3.5 w-3.5" />
-            {checkingOut ? 'IMPORTING…' : `CHECKOUT GROUP (₹${grandTotal})`}
+            {checkingOut
+              ? 'IMPORTING…'
+              : allReady
+                ? `PROCEED ORDER (₹${grandTotal})`
+                : isCreator
+                  ? `CREATOR CHECKOUT (₹${grandTotal})`
+                  : `WAITING (${readyMembers.length}/${Math.max(1, members.length)} READY)`}
           </button>
         </div>
       </div>
@@ -406,13 +479,21 @@ export default function GroupOrderPage() {
                 members.map((m) => (
                   <div
                     key={m}
-                    className="rounded-xl border-2 border-[#14489B] bg-[#FAF5EA] p-2 text-center shadow-[2px_2px_0_rgba(20,72,155,0.18)]"
+                    className={`rounded-xl border-2 p-2 text-center shadow-[2px_2px_0_rgba(20,72,155,0.18)] ${
+                      readyMembers.includes(m) ? 'border-emerald-600 bg-emerald-50' : 'border-[#14489B] bg-[#FAF5EA]'
+                    }`}
                   >
                     <div className="mx-auto mb-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#14489B] bg-[#14489B] font-zine text-xs text-[#FDB813]">
                       {m.slice(0, 1).toUpperCase()}
                     </div>
                     <div className="truncate text-[11px] font-bold text-[#14489B]">{m}</div>
-                    <div className="mt-0.5 font-mono text-[9px] font-bold text-emerald-700">MEMBER ✓</div>
+                    <div
+                      className={`mt-0.5 font-mono text-[9px] font-bold ${
+                        readyMembers.includes(m) ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {readyMembers.includes(m) ? 'READY 🟢' : 'ORDERING…'}
+                    </div>
                   </div>
                 ))
               )}
