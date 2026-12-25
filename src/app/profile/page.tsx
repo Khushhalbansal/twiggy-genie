@@ -87,22 +87,29 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-2">
-      <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-slate-900/10 bg-white p-5 shadow-xs">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-emerald-600" />
-          <h1 className="font-display text-lg font-bold text-slate-900">Safety & Delivery Profile</h1>
+      <form
+        onSubmit={handleSave}
+        className="space-y-4 rounded-2xl border-[2.5px] border-[#14489B] bg-[#FFFDF8] p-5 shadow-[5px_5px_0_#14489B]"
+      >
+        <div className="flex items-center gap-2 border-b-2 border-[#14489B]/15 pb-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#14489B] bg-[#FDB813] text-[#14489B]">
+            <ShieldCheck className="h-4 w-4" />
+          </span>
+          <h1 className="font-zine text-xl tracking-wide text-[#14489B]">SAFETY &amp; DELIVERY PROFILE</h1>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700">Dietary Preference</label>
+          <label className="block font-zine text-xs tracking-wide text-[#14489B]">DIETARY PREFERENCE</label>
           <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {DIETS.map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => setDiet(d)}
-                className={`rounded-xl border px-3 py-2 font-mono text-xs font-medium capitalize ${
-                  diet === d ? 'border-[#EA580C] bg-orange-50 text-[#EA580C]' : 'border-slate-200 text-slate-600'
+                className={`rounded-full border-2 px-3 py-1.5 font-mono text-xs font-bold capitalize transition ${
+                  diet === d
+                    ? 'border-[#14489B] bg-[#FDB813] text-[#14489B] shadow-[2px_2px_0_#14489B]'
+                    : 'border-[#14489B]/35 bg-[#FAF5EA] text-[#16243D] hover:border-[#14489B]'
                 }`}
               >
                 {d}
@@ -112,7 +119,9 @@ export default function ProfilePage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700">Blocked Allergens (Code-Enforced)</label>
+          <label className="block font-zine text-xs tracking-wide text-[#14489B]">
+            BLOCKED ALLERGENS (OPTIONAL · CODE-ENFORCED)
+          </label>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {ALLERGENS.map((a) => {
               const active = allergens.includes(a);
@@ -121,8 +130,10 @@ export default function ProfilePage() {
                   key={a}
                   type="button"
                   onClick={() => toggleAllergen(a)}
-                  className={`rounded-full border px-3 py-1 font-mono text-xs ${
-                    active ? 'border-red-300 bg-red-50 font-semibold text-red-800' : 'border-slate-200 text-slate-600'
+                  className={`rounded-full border-2 px-3 py-1 font-mono text-xs font-bold transition ${
+                    active
+                      ? 'border-red-600 bg-red-100 text-red-900 shadow-[2px_2px_0_#B91C1C]'
+                      : 'border-[#14489B]/35 bg-[#FAF5EA] text-[#16243D] hover:border-[#14489B]'
                   }`}
                 >
                   {active ? `✕ ${a}` : a}
@@ -134,13 +145,15 @@ export default function ProfilePage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="profile-city" className="block text-xs font-semibold text-slate-700">City</label>
+            <label htmlFor="profile-city" className="block font-zine text-xs tracking-wide text-[#14489B]">
+              CITY
+            </label>
             <select
               id="profile-city"
               name="city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border-2 border-[#14489B] bg-[#FAF5EA] px-3 py-2 text-sm font-medium outline-none focus:bg-white"
             >
               {CITIES.map((c) => (
                 <option key={c} value={c}>
@@ -150,7 +163,9 @@ export default function ProfilePage() {
             </select>
           </div>
           <div>
-            <label htmlFor="profile-budget" className="block text-xs font-semibold text-slate-700">Default Budget (₹)</label>
+            <label htmlFor="profile-budget" className="block font-zine text-xs tracking-wide text-[#14489B]">
+              DEFAULT BUDGET (₹)
+            </label>
             <input
               id="profile-budget"
               name="default_budget"
@@ -158,61 +173,69 @@ export default function ProfilePage() {
               min={50}
               value={budget}
               onChange={(e) => setBudget(Number(e.target.value))}
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm"
+              className="mt-1 w-full rounded-xl border-2 border-[#14489B] bg-[#FAF5EA] px-3 py-2 font-mono text-sm font-bold text-[#14489B] outline-none focus:bg-white"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="profile-address" className="block text-xs font-semibold text-slate-700">Delivery Address</label>
+          <label htmlFor="profile-address" className="block font-zine text-xs tracking-wide text-[#14489B]">
+            DELIVERY ADDRESS
+          </label>
           <input
             id="profile-address"
             name="address"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-xl border-2 border-[#14489B] bg-[#FAF5EA] px-3 py-2 text-sm font-medium outline-none focus:bg-white"
           />
         </div>
 
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#EA580C] py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+          className="zine-btn-yellow font-zine inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm tracking-wider"
         >
           <Save className="h-4 w-4" />
-          Save Safety Profile
+          SAVE SAFETY PROFILE
         </button>
 
-        {savedMsg && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{savedMsg}</p>}
+        {savedMsg && (
+          <p className="rounded-xl border-2 border-emerald-500 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+            {savedMsg}
+          </p>
+        )}
       </form>
 
       {/* External MCP Client Connector */}
-      <div className="space-y-4 rounded-2xl border border-slate-900/10 bg-white p-5 shadow-xs">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-5 w-5 text-[#EA580C]" />
-          <h2 className="font-display text-lg font-bold text-slate-900">Connect External MCP Client</h2>
+      <div className="space-y-4 rounded-2xl border-[2.5px] border-[#14489B] bg-[#FFFDF8] p-5 shadow-[5px_5px_0_#14489B]">
+        <div className="flex items-center gap-2 border-b-2 border-[#14489B]/15 pb-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#14489B] bg-[#14489B] text-[#FDB813]">
+            <KeyRound className="h-4 w-4" />
+          </span>
+          <h2 className="font-zine text-xl tracking-wide text-[#14489B]">CONNECT EXTERNAL MCP CLIENT</h2>
         </div>
-        <p className="text-xs text-slate-600">
-          Mint a scoped per-user bearer token via <code className="rounded bg-slate-100 px-1">POST /api/eval/token</code>{' '}
+        <p className="text-xs font-medium text-[#16243D]/80">
+          Mint a scoped per-user bearer token via <code className="rounded bg-[#FDB813]/25 px-1 font-bold text-[#14489B]">POST /api/eval/token</code>{' '}
           and connect Cursor, Claude Desktop, or MCP Inspector directly to{' '}
-          <code className="rounded bg-slate-100 px-1">/mcp</code>.
+          <code className="rounded bg-[#FDB813]/25 px-1 font-bold text-[#14489B]">/mcp</code>.
         </p>
 
         <button
           type="button"
           onClick={generateMcpToken}
-          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          className="zine-btn-blue font-zine inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs tracking-wider"
         >
           <KeyRound className="h-3.5 w-3.5" />
-          Mint Scoped MCP Bearer Token
+          MINT SCOPED MCP BEARER TOKEN
         </button>
 
         {mcpToken && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 font-mono text-xs text-emerald-900">
+          <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-500 bg-emerald-50 px-3 py-2 font-mono text-xs text-emerald-900">
             <span className="truncate">{mcpToken}</span>
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(mcpToken)}
-              className="inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+              className="inline-flex items-center gap-1 rounded-full border border-[#14489B] bg-white px-2.5 py-1 text-[11px] font-bold text-[#14489B]"
             >
               <Copy className="h-3 w-3" /> Copy
             </button>
@@ -220,17 +243,19 @@ export default function ProfilePage() {
         )}
 
         <div>
-          <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-700">
-            <span>Cursor / MCP Streamable HTTP Config</span>
+          <div className="mb-1.5 flex items-center justify-between font-zine text-xs tracking-wide text-[#14489B]">
+            <span>CURSOR / MCP STREAMABLE HTTP CONFIG</span>
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(mcpSnippet)}
-              className="inline-flex items-center gap-1 text-[11px] text-[#EA580C]"
+              className="inline-flex items-center gap-1 rounded-full border border-[#14489B] bg-[#FDB813]/30 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#14489B]"
             >
               <Copy className="h-3 w-3" /> Copy JSON
             </button>
           </div>
-          <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-slate-100">{mcpSnippet}</pre>
+          <pre className="overflow-x-auto rounded-xl border-2 border-[#14489B] bg-[#0E3575] p-3 font-mono text-[11px] text-[#FAF5EA]">
+            {mcpSnippet}
+          </pre>
         </div>
       </div>
     </div>

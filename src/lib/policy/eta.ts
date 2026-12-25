@@ -20,9 +20,10 @@ export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: numbe
   return Number((2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a))).toFixed(2));
 }
 
-/** Deterministic ETA = prep_minutes + pickup buffer + 3 min/km travel. */
+/** Deterministic ETA = prep_minutes + pickup buffer + 3 min/km travel (capped at 12km intra-city radius). */
 export function computeDeliveryEtaMinutes(prepMinutes: number, distKm: number): number {
-  return Math.max(10, Math.round(prepMinutes + PICKUP_BUFFER_MIN + distKm * MINUTES_PER_KM));
+  const effectiveDistKm = Math.min(Math.max(distKm, 0), 12);
+  return Math.max(10, Math.round(prepMinutes + PICKUP_BUFFER_MIN + effectiveDistKm * MINUTES_PER_KM));
 }
 
 const STAGE_THRESHOLDS_SEC: Array<{ minSec: number; status: OrderStatus; label: string }> = [

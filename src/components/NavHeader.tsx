@@ -27,6 +27,7 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
   const router = useRouter();
   const [profile, setProfile] = useState<ProfileChip | null>(null);
   const [cartCount, setCartCount] = useState(0);
+  const [showPrefTip, setShowPrefTip] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -37,6 +38,14 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
           if (active && d?.profile) {
             setProfile(d.profile);
             loadCartCount();
+            try {
+              const dismissed = localStorage.getItem('twiggy_pref_tip_dismissed');
+              if (!dismissed && (d.profile.allergens?.length ?? 0) === 0) {
+                setShowPrefTip(true);
+              }
+            } catch {
+              // ignore storage errors
+            }
           }
         })
         .catch(() => undefined);
@@ -70,11 +79,31 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
 
   const handleTryChat = () => {
     if (pathname === '/') {
-      const el = document.getElementById('hero-craving-input') ?? document.getElementById('genie-chat-input');
-      el?.focus();
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const chatInput = document.getElementById('genie-chat-input') as HTMLInputElement | null;
+      if (chatInput) {
+        chatInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        chatInput.focus();
+        chatInput.classList.add('ring-4', 'ring-[#FDB813]');
+        setTimeout(() => chatInput.classList.remove('ring-4', 'ring-[#FDB813]'), 1400);
+      }
+      if (chatInput && !chatInput.value) {
+        window.dispatchEvent(
+          new CustomEvent('twiggy:try-chat', {
+            detail: { prompt: 'Order something spicy veg under ₹300, no peanuts' },
+          }),
+        );
+      }
     } else {
-      router.push('/');
+      router.push('/?try=1');
+    }
+  };
+
+  const dismissPrefTip = () => {
+    setShowPrefTip(false);
+    try {
+      localStorage.setItem('twiggy_pref_tip_dismissed', '1');
+    } catch {
+      // ignore
     }
   };
 
@@ -179,23 +208,39 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
         })}
       </nav>
 
-      {/* Active Safety Guardrail Strip */}
+      {/* Active Safety Guardrail Strip + Optional New-User Preference Arrow Tooltip */}
       {profile && (
-        <Link
-          href="/profile"
-          className="flex items-center justify-between border-t border-[#14489B]/15 bg-[#FDB813]/20 px-3 py-1 font-mono text-[10px] font-medium text-[#14489B] sm:px-5"
-        >
-          <span className="inline-flex items-center gap-1.5 truncate">
-            <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-700" />
-            <span>
-              <span className="hidden sm:inline">ACTIVE GUARDRAILS: </span>
-              {profile.city.toUpperCase()} · {profile.diet.toUpperCase()}
-              {profile.allergens.length > 0 ? ` · NO ${profile.allergens.join(', ').toUpperCase()}` : ''} · ₹
-              {profile.default_budget}
-            </span>
-          </span>
-          <span className="shrink-0 font-bold underline">Edit →</span>
-        </Link>
+        <div className="relative border-t border-[#14489B]/15 bg-[#FDB813]/20 px-3 py-1 font-mono text-[10px] font-medium text-[#14489B] sm:px-5">
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/profile" className="inline-flex min-w-0 items-center gap-1.5 truncate">
+              <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-700" />
+              <span className="truncate">
+                <span className="hidden sm:inline">ACTIVE GUARDRAILS: </span>
+                {profile.city.toUpperCase()} · {profile.diet.toUpperCase()}
+                {profile.allergens.length > 0 ? ` · NO ${profile.allergens.join(', ').toUpperCase()}` : ''} · ₹
+                {profile.default_budget}
+              </span>
+            </Link>
+            <Link href="/profile" className="shrink-0 font-bold underline">
+              Edit Preferences →
+            </Link>
+          </div>
+
+          {showPrefTip && pathname === '/' && (
+            <div className="absolute right-3 top-full z-50 mt-1.5 flex items-center gap-2 rounded-xl border-2 border-[#14489B] bg-[#FFFDF8] px-3 py-1.5 font-sans text-[11px] font-semibold text-[#14489B] shadow-[3px_3px_0_#14489B] sm:right-5">
+              <span className="font-mono text-xs text-[#FDB813]">▲</span>
+              <span>Optional: set your diet &amp; allergies here!</span>
+              <button
+                type="button"
+                onClick={dismissPrefTip}
+                aria-label="Dismiss tip"
+                className="ml-1 rounded-full border border-[#14489B]/40 px-1.5 text-[10px] font-bold hover:bg-[#FDB813]/30"
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </header>
   );

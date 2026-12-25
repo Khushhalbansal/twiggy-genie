@@ -439,7 +439,9 @@ export async function viewCart(profile: ProfileRecord) {
 export async function clearCart(profile: ProfileRecord) {
   const db = getSupabaseAdmin();
   await db.from('cart_items').delete().eq('user_id', profile.id);
-  await db.from('carts').upsert({ user_id: profile.id, restaurant_id: null, updated_at: new Date().toISOString() });
+  await db
+    .from('carts')
+    .upsert({ user_id: profile.id, restaurant_id: null, is_group_cart: false, updated_at: new Date().toISOString() });
   return viewCart(profile);
 }
 
@@ -503,8 +505,10 @@ export async function addToCart(
     currentCart.subtotal - (existingItem?.line_total ?? 0) + dish.price * finalQty;
   const projectedTotal = projectedSubtotal + computeDeliveryFee(projectedSubtotal);
 
+  // Host checkout for group orders allows teammates' mixed diets while keeping allergens & is_open enforced
+  const policyProfile = channel === 'group' ? { ...profile, diet: 'nonveg' as const } : profile;
   const decision = validateDishAddition({
-    profile,
+    profile: policyProfile,
     restaurant,
     dish,
     quantity: finalQty,
@@ -566,6 +570,9 @@ export async function addToCart(
     };
   }
 
+  if (channel === 'group') {
+    await db.from('carts').update({ is_group_cart: true }).eq('user_id', profile.id);
+  }
   const updatedCart = await viewCart(profile);
   await logAudit({
     userId: profile.id,

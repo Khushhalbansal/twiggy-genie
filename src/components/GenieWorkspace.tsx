@@ -268,8 +268,16 @@ export function GenieWorkspace() {
       if (window.innerWidth < 1280) setMobileCartOpen(true);
       else ticketRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
+    const tryChatHandler = (ev: Event) => {
+      const prompt = (ev as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      if (prompt) setInput(prompt);
+    };
     window.addEventListener('twiggy:open-cart', openCartHandler);
-    return () => window.removeEventListener('twiggy:open-cart', openCartHandler);
+    window.addEventListener('twiggy:try-chat', tryChatHandler);
+    return () => {
+      window.removeEventListener('twiggy:open-cart', openCartHandler);
+      window.removeEventListener('twiggy:try-chat', tryChatHandler);
+    };
   }, []);
 
   useEffect(() => {
@@ -1167,8 +1175,8 @@ export function GenieWorkspace() {
           </motion.section>
           </div>
 
-          {/* 01 / 02 / 03 Tilted Zine Steps Strip overlapping collage bottom */}
-          <div className="relative z-30 -mt-3 grid grid-cols-3 gap-2.5 px-1 sm:-mt-4">
+          {/* 01 / 02 / 03 Tilted Zine Steps Strip cleanly spaced below phone composer */}
+          <div className="relative z-30 mt-4 grid grid-cols-3 gap-2.5 px-1 sm:mt-5">
             {[
               { num: '01 /', title: 'SPEAK YOUR CRAVING', sub: 'Voice or text', bg: 'bg-[#FFFDF8]', tilt: '-rotate-2' },
               { num: '02 /', title: 'GENIE AI CURATES', sub: 'Safe local match', bg: 'bg-[#FDB813]', tilt: 'rotate-1' },

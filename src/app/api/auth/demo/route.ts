@@ -13,11 +13,11 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const { token, profile } = await createProfileAndToken({
       diet: body.diet ?? 'veg',
-      allergens: body.allergens ?? ['peanut'],
+      allergens: body.allergens ?? [],
       city: body.city ?? 'Bengaluru',
       budget: body.budget ?? 500,
       address: body.address ?? 'Indiranagar, Bengaluru',
-      displayName: body.displayName ?? 'Demo Explorer',
+      displayName: body.displayName ?? 'Guest Explorer',
       isEvalUser: false,
     });
 

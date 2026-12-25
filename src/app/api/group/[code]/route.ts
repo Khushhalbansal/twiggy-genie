@@ -123,11 +123,33 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     );
   }
 
+  // Merge duplicate (member_name, dish_id) rows into one entry with incremented quantity
+  const trimmedName = parsed.data.member_name.trim();
+  const { data: existingLine } = await db
+    .from('group_order_items')
+    .select('id, quantity, member_allergens')
+    .eq('group_code', code)
+    .eq('member_name', trimmedName)
+    .eq('dish_id', dish.id)
+    .maybeSingle();
+
+  if (existingLine) {
+    const mergedAllergens = [...new Set([...(existingLine.member_allergens ?? []), ...memberAllergens])];
+    const { data: updated, error } = await db
+      .from('group_order_items')
+      .update({ quantity: existingLine.quantity + parsed.data.quantity, member_allergens: mergedAllergens })
+      .eq('id', existingLine.id)
+      .select('*')
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ item: updated }, { status: 200 });
+  }
+
   const { data: inserted, error } = await db
     .from('group_order_items')
     .insert({
       group_code: code,
-      member_name: parsed.data.member_name.trim(),
+      member_name: trimmedName,
       member_allergens: memberAllergens,
       dish_id: dish.id,
       quantity: parsed.data.quantity,
