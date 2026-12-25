@@ -40,8 +40,11 @@ export function resolveModelChain(): ModelCandidate[] {
     }
   }
   if (process.env.GROQ_API_KEY) {
-    const groqModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+    const groqModel = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
     chain.push({ model: groq(groqModel), modelLabel: `groq/${groqModel}`, viaGateway: false });
+    if (groqModel !== 'openai/gpt-oss-20b') {
+      chain.push({ model: groq('openai/gpt-oss-20b'), modelLabel: 'groq/openai/gpt-oss-20b', viaGateway: false });
+    }
   }
   if (chain.length === 0) {
     const modelId = process.env.GENIE_MODEL || 'google/gemini-2.5-flash';
