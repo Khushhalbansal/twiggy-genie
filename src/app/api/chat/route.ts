@@ -1,11 +1,12 @@
 import { convertToModelMessages, stepCountIs, streamText } from 'ai';
-import { resolveAuthContext } from '@/lib/auth/resolve';
+import { resolveAuthContext, updateUserProfile } from '@/lib/auth/resolve';
 import { getPreferenceMemorySummary } from '@/lib/commerce/service';
 import { buildAgentTools } from '@/lib/mcp/tools';
 import { buildGenieSystemPrompt } from '@/lib/agent/prompt';
 import { resolveLanguageModel } from '@/lib/agent/model';
 import { getTimeAndWeatherSuggestion } from '@/lib/weather';
 import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
+import { extractStatedAllergens } from '@/lib/policy/normalize';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -23,10 +24,27 @@ export async function POST(req: Request) {
 
   const body = await req.json();
   const messages = body.messages ?? [];
+  const lastUserMsgObj = [...messages].reverse().find((m: { role?: string }) => m.role === 'user');
+  const lastUserMessage =
+    typeof lastUserMsgObj?.content === 'string'
+      ? lastUserMsgObj.content
+      : Array.isArray(lastUserMsgObj?.parts)
+        ? lastUserMsgObj.parts
+            .filter((p: { type?: string; text?: string }) => p.type === 'text' && p.text)
+            .map((p: { text: string }) => p.text)
+            .join(' ')
+        : '';
+
+  const statedAllergens = lastUserMessage ? extractStatedAllergens(lastUserMessage) : [];
+  let effectiveProfile = profile;
+  if (statedAllergens.some((a) => !profile.allergens.includes(a))) {
+    const merged = [...new Set([...profile.allergens, ...statedAllergens])];
+    effectiveProfile = await updateUserProfile(profile.id, { allergens: merged });
+  }
 
   const [pastOrdersSummary, weather] = await Promise.all([
-    getPreferenceMemorySummary(profile.id),
-    getTimeAndWeatherSuggestion({ city: profile.city, lat: profile.lat, lng: profile.lng }).catch(() => null),
+    getPreferenceMemorySummary(effectiveProfile.id),
+    getTimeAndWeatherSuggestion({ city: effectiveProfile.city, lat: effectiveProfile.lat, lng: effectiveProfile.lng }).catch(() => null),
   ]);
 
   const weatherSummary = weather
@@ -38,9 +56,9 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model,
-    system: buildGenieSystemPrompt({ profile, pastOrdersSummary, weatherSummary }),
+    system: buildGenieSystemPrompt({ profile: effectiveProfile, pastOrdersSummary, weatherSummary }),
     messages: await convertToModelMessages(messages),
-    tools: buildAgentTools(profile),
+    tools: buildAgentTools(effectiveProfile, { lastUserMessage }),
     stopWhen: stepCountIs(10),
     maxRetries: 3,
     ...(viaGateway ? { providerOptions: { gateway: { models: [fallbackModel] } } } : {}),

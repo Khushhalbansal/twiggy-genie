@@ -32,6 +32,15 @@ const DIET_ALIASES: Record<string, Diet> = {
   non_veg: 'nonveg',
 };
 
+const ALLERGEN_GROUPS: Record<string, Allergen[]> = {
+  nut: ['peanut', 'tree_nut'],
+  seafood: ['shellfish'],
+  mungfali: ['peanut'],
+  kaju: ['tree_nut'],
+  badam: ['tree_nut'],
+  doodh: ['dairy'],
+};
+
 const ALLERGEN_ALIASES: Record<string, Allergen> = {
   dairy: 'dairy',
   milk: 'dairy',
@@ -62,9 +71,13 @@ const ALLERGEN_ALIASES: Record<string, Allergen> = {
   'tree nuts': 'tree_nut',
   tree_nuts: 'tree_nut',
   cashew: 'tree_nut',
+  cashews: 'tree_nut',
   almond: 'tree_nut',
+  almonds: 'tree_nut',
   walnut: 'tree_nut',
+  walnuts: 'tree_nut',
   pistachio: 'tree_nut',
+  pistachios: 'tree_nut',
 };
 
 const CITY_ALIASES: Record<string, string> = {
@@ -94,13 +107,46 @@ export function normalizeDiet(input: string | undefined | null): Diet {
   return mapped;
 }
 
+export function resolveAllergenToken(raw: string): Allergen[] | null {
+  const key = raw
+    .toLowerCase()
+    .replace(/\ballerg(?:y|ies|ic)\b|\bintolerant\b|\bbutter\b/g, '')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .replace(/s$/, '');
+  if (!key) return null;
+  return ALLERGEN_GROUPS[key] ?? (ALLERGEN_ALIASES[key] ? [ALLERGEN_ALIASES[key]] : null);
+}
+
 export function normalizeAllergens(input: readonly string[] | undefined | null): string[] {
   if (!input?.length) return [];
   const out = new Set<string>();
   for (const raw of input) {
-    const key = raw.trim().toLowerCase().replace(/\s+/g, ' ');
-    if (!key) continue;
-    out.add(ALLERGEN_ALIASES[key] ?? key.replace(/\s+/g, '_'));
+    if (!raw.trim()) continue;
+    const hit = resolveAllergenToken(raw);
+    if (!hit) throw new Error(`Unknown allergen "${raw}"`);
+    for (const a of hit) out.add(a);
+  }
+  return [...out].sort();
+}
+
+export function extractStatedAllergens(text: string): Allergen[] {
+  const lower = text.toLowerCase();
+  const out = new Set<Allergen>();
+  const phraseRegex =
+    /(?:allergic to|intolerant to|no|without|avoid|bina|mat)\s+([a-z][a-z\s,_-]{1,60}?)(?=\s*(?:\.|!|\?|$))|([a-z]+)\s+intolerant\b/gi;
+  for (const m of lower.matchAll(phraseRegex)) {
+    const chunk = (m[1] ?? m[2] ?? '').trim();
+    for (const part of chunk.split(/\s*(?:,|\band\b|\bor\b)\s*/)) {
+      const hit = part.trim() ? resolveAllergenToken(part.trim()) : null;
+      if (hit) hit.forEach((a) => out.add(a));
+    }
+  }
+  for (const term of [...Object.keys(ALLERGEN_GROUPS), ...Object.keys(ALLERGEN_ALIASES)]) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`(?:no|without|bina|mat|allergic to)\\s+${escaped}|${escaped}\\s+(?:mat|intolerant)`, 'i').test(lower)) {
+      resolveAllergenToken(term)?.forEach((a) => out.add(a));
+    }
   }
   return [...out].sort();
 }
@@ -135,19 +181,17 @@ export function extractHinglishHints(text: string): HinglishHints {
   const hints: HinglishHints = { isHinglish, avoidAllergens: [] };
 
   const budgetMatch =
-    lower.match(/(?:under|below)\s*₹?\s*(\d{2,5})/i) ??
-    lower.match(/₹?\s*(\d{2,5})\s*(?:ke andar|tak|se kam|under|below)/i);
+    lower.match(/(?:under|below)\s*₹?\s*(\d{2,5})\b(?!\s*min)/i) ??
+    lower.match(/₹?\s*(\d{2,5})\s*(?:ke andar|tak|se kam|under|below)\b(?!\s*min)/i);
   if (budgetMatch) hints.maxPrice = Number(budgetMatch[1]);
 
-  if (/kam teekha|mild|halka|spice kam/i.test(lower)) hints.maxSpice = 2;
-  else if (/teekha|teekhi|spicy|chatpata/i.test(lower)) hints.minSpice = 3;
-
-  for (const [alias, canonical] of Object.entries(ALLERGEN_ALIASES)) {
-    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(?:no|without|bina|mat|allergic to)\\s+${escaped}|${escaped}\\s+mat`, 'i').test(lower)) {
-      if (!hints.avoidAllergens.includes(canonical)) hints.avoidAllergens.push(canonical);
-    }
+  if (/\b(?:not spicy|no spice|less spicy|kam teekha|mild|halka|spice kam)\b/i.test(lower)) {
+    hints.maxSpice = 2;
+  } else if (/\b(?:teekha|teekhi|spicy|chatpata)\b/i.test(lower)) {
+    hints.minSpice = 3;
   }
+
+  hints.avoidAllergens = extractStatedAllergens(text);
 
   if (/\bjain\b/i.test(lower)) hints.dietHint = 'jain';
   else if (/\b(veg|vegetarian|shakahari)\b/i.test(lower) && !/non[-\s]?veg/i.test(lower)) {
