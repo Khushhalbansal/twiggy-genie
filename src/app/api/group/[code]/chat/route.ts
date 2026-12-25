@@ -1,7 +1,7 @@
-import { convertToModelMessages, stepCountIs, streamText, tool } from 'ai';
+import { convertToModelMessages, stepCountIs, tool } from 'ai';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '@/lib/db/client';
-import { resolveLanguageModel } from '@/lib/agent/model';
+import { streamTextWithFallback } from '@/lib/agent/model';
 import { resolveAuthContext } from '@/lib/auth/resolve';
 import { normalizeAllergens } from '@/lib/policy/normalize';
 import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
@@ -55,8 +55,6 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   if (!restaurant?.is_open) {
     return new Response('Restaurant is currently closed.', { status: 400 });
   }
-
-  const { model } = resolveLanguageModel();
 
   const getGroupMenuTool = tool({
     description: 'Search and inspect dishes available at this group order restaurant, marked safe/unsafe against group allergens.',
@@ -290,27 +288,19 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   5. Whenever ${memberName} says "I am ready", "ready", "done", "good to go", "set", or "green signal", you MUST call mark_member_ready(ready=true) — NEVER claim you marked them ready without calling the tool! If they say "not ready", call mark_member_ready(ready=false).
 - Keep replies warm, crisp, and helpful.`;
 
-  const result = streamText({
-    model,
-    system: systemPrompt,
-    messages: await convertToModelMessages(messages),
-    tools: {
-      get_group_menu: getGroupMenuTool,
-      view_group_basket: viewGroupBasketTool,
-      add_to_group_basket: addToGroupBasketTool,
-      remove_from_group_basket: removeFromGroupBasketTool,
-      mark_member_ready: markMemberReadyTool,
+  return streamTextWithFallback(
+    {
+      system: systemPrompt,
+      messages: await convertToModelMessages(messages),
+      tools: {
+        get_group_menu: getGroupMenuTool,
+        view_group_basket: viewGroupBasketTool,
+        add_to_group_basket: addToGroupBasketTool,
+        remove_from_group_basket: removeFromGroupBasketTool,
+        mark_member_ready: markMemberReadyTool,
+      },
+      stopWhen: stepCountIs(6),
     },
-    stopWhen: stepCountIs(6),
-    maxRetries: 3,
-  });
-
-  return result.toUIMessageStreamResponse({
-    onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'Temporary model error';
-      return /503|high demand|unavailable|429|quota/i.test(msg)
-        ? 'Genie is temporarily busy. Please click Retry!'
-        : msg;
-    },
-  });
+    'Genie providers are temporarily busy. Please click Retry!',
+  );
 }

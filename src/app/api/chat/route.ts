@@ -1,9 +1,9 @@
-import { convertToModelMessages, stepCountIs, streamText } from 'ai';
+import { convertToModelMessages, stepCountIs } from 'ai';
 import { resolveAuthContext, updateUserProfile } from '@/lib/auth/resolve';
 import { getPreferenceMemorySummary } from '@/lib/commerce/service';
 import { buildAgentTools } from '@/lib/mcp/tools';
 import { buildGenieSystemPrompt } from '@/lib/agent/prompt';
-import { resolveLanguageModel } from '@/lib/agent/model';
+import { streamTextWithFallback } from '@/lib/agent/model';
 import { getTimeAndWeatherSuggestion } from '@/lib/weather';
 import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 import { extractStatedAllergens } from '@/lib/policy/normalize';
@@ -51,25 +51,13 @@ export async function POST(req: Request) {
     ? `${weather.timeSlot.replace('_', ' ')} in ${weather.city}, ${weather.weatherLabel}${weather.tempC !== null ? ` (${weather.tempC}°C)` : ''}`
     : undefined;
 
-  const { model, viaGateway } = resolveLanguageModel();
-  const fallbackModel = process.env.GENIE_FALLBACK_MODEL || 'groq/llama-3.3-70b-versatile';
-
-  const result = streamText({
-    model,
-    system: buildGenieSystemPrompt({ profile: effectiveProfile, pastOrdersSummary, weatherSummary }),
-    messages: await convertToModelMessages(messages),
-    tools: buildAgentTools(effectiveProfile, { lastUserMessage }),
-    stopWhen: stepCountIs(10),
-    maxRetries: 3,
-    ...(viaGateway ? { providerOptions: { gateway: { models: [fallbackModel] } } } : {}),
-  });
-
-  return result.toUIMessageStreamResponse({
-    onError: (err) => {
-      const msg = err instanceof Error ? err.message : 'Temporary model error';
-      return /503|high demand|unavailable|429|quota/i.test(msg)
-        ? 'Gemini is temporarily busy (503/429). Click Retry below — your cart changes were saved.'
-        : msg;
+  return streamTextWithFallback(
+    {
+      system: buildGenieSystemPrompt({ profile: effectiveProfile, pastOrdersSummary, weatherSummary }),
+      messages: await convertToModelMessages(messages),
+      tools: buildAgentTools(effectiveProfile, { lastUserMessage }),
+      stopWhen: stepCountIs(10),
     },
-  });
+    'Gemini & Groq are temporarily busy (503/429). Click Retry below — your cart changes were saved.',
+  );
 }
