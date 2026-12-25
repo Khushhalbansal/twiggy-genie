@@ -454,6 +454,7 @@ export function GenieWorkspace() {
       body: JSON.stringify({
         confirmation_id: preview.confirmation_id,
         high_value_confirmed: highValueAck,
+        over_budget_confirmed: Boolean(cart?.over_budget),
       }),
     });
     const data = await res.json();

@@ -30,6 +30,7 @@ export async function POST(req: Request) {
       {
         confirmation_id: String(body.confirmation_id ?? ''),
         high_value_confirmed: Boolean(body.high_value_confirmed),
+        over_budget_confirmed: Boolean(body.over_budget_confirmed),
       },
       'rest',
     );

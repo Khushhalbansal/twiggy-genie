@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { getSupabaseAdmin } from '@/lib/db/client';
 import { ProfileRecord } from '@/lib/auth/resolve';
 import {
@@ -78,6 +79,26 @@ function fuzzyScore(haystack: string, needle: string): number {
   return tokens.length > 0 ? Math.round((hits / tokens.length) * 60) : 0;
 }
 
+const DIET_RANK: Record<string, number> = { nonveg: 0, eggetarian: 1, veg: 2, jain: 3 };
+
+function stricterDiet(base: string, requested?: string): string {
+  if (!requested) return base;
+  return (DIET_RANK[requested] ?? 0) >= (DIET_RANK[base] ?? 0) ? requested : base;
+}
+
+function stripConstraintWords(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/(?:under|below)\s*₹?\s*\d{2,5}\b(?:\s*(?:min|mins|minutes))?/gi, ' ')
+    .replace(/₹?\s*\d{2,5}\s*(?:ke andar|tak|se kam|min|mins|minutes)?/gi, ' ')
+    .replace(/\b(?:not spicy|no spice|less spicy|kam teekha|halka|spice kam|teekha|teekhi|spicy|mild|chatpata)\b/gi, ' ')
+    .replace(/\b(?:pure_?veg|veg|vegetarian|jain|non-?veg|eggetarian)\b/gi, ' ')
+    .replace(/\b(?:no|without|bina|mat|allergic to)\s+[a-z]+(?:\s+[a-z]+)?/gi, ' ')
+    .replace(/\b(?:something|anything|kuch|bhai|yaar|chahiye|please|order|from|food|dish|meal|in|for|me|under|below)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export interface SearchRestaurantsInput {
   query?: string;
   city?: string;
@@ -102,7 +123,8 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
   const maxPrice = input.max_price ?? hints?.maxPrice;
   const minSpice = input.min_spice ?? hints?.minSpice;
   const maxSpice = input.max_spice ?? hints?.maxSpice;
-  const effectiveDiet = input.jain_only || hints?.dietHint === 'jain' ? 'jain' : input.veg_only || hints?.dietHint === 'veg' ? 'veg' : profile.diet;
+  const requestedDiet = input.jain_only || hints?.dietHint === 'jain' ? 'jain' : input.veg_only || hints?.dietHint === 'veg' ? 'veg' : undefined;
+  const effectiveDiet = stricterDiet(profile.diet, requestedDiet);
   const mergedAllergens = [...new Set([...profile.allergens, ...(hints?.avoidAllergens ?? [])])];
 
   let q = db.from('restaurants').select('*').eq('city', targetCity);
@@ -134,7 +156,8 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
     dishesByRest.set(d.restaurant_id, arr);
   }
 
-  const queryStr = input.query?.trim() ?? '';
+  const rawQuery = input.query?.trim() ?? '';
+  const queryStr = stripConstraintWords(rawQuery);
   const results = [];
 
   for (const r of restaurants) {
@@ -146,13 +169,16 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
       if (maxPrice !== undefined && d.price > maxPrice) return false;
       if (minSpice !== undefined && d.spice_level < minSpice) return false;
       if (maxSpice !== undefined && d.spice_level > maxSpice) return false;
+      if (input.max_eta_minutes !== undefined && computeDeliveryEtaMinutes(d.prep_minutes, dist) > input.max_eta_minutes) {
+        return false;
+      }
       return true;
     });
 
     const minPrep = safeDishes.length > 0 ? Math.min(...safeDishes.map((d) => d.prep_minutes)) : 15;
     const etaMinutes = computeDeliveryEtaMinutes(minPrep, dist);
 
-    if (input.max_eta_minutes !== undefined && etaMinutes > input.max_eta_minutes) continue;
+    if (input.max_eta_minutes !== undefined && (safeDishes.length === 0 || etaMinutes > input.max_eta_minutes)) continue;
 
     const restMatch = queryStr ? Math.max(fuzzyScore(r.name, queryStr), fuzzyScore(r.cuisine, queryStr)) : 10;
     const matchingDishes = queryStr
@@ -192,7 +218,7 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
       price_band: r.price_band,
       distance_km: dist,
       eta_minutes: etaMinutes,
-      untrusted_merchant_blurb: sanitized.untrustedBlurb,
+      untrusted_merchant_blurb: '[merchant description withheld by safety policy]',
       injection_detected: sanitized.hadInjection,
       injection_signals: sanitized.injectionSignals,
       safe_dish_count: safeDishes.length,
@@ -341,7 +367,7 @@ export async function getMenu(
       is_open: restaurant.is_open,
       open_hours: restaurant.open_hours,
       distance_km: dist,
-      untrusted_merchant_blurb: sanitized.untrustedBlurb,
+      untrusted_merchant_blurb: '[merchant description withheld by safety policy]',
       injection_detected: sanitized.hadInjection,
       injection_signals: sanitized.injectionSignals,
     },
@@ -634,7 +660,7 @@ export async function previewOrder(profile: ProfileRecord, channel = 'mcp') {
 
 export async function placeOrder(
   profile: ProfileRecord,
-  input: { confirmation_id: string; high_value_confirmed?: boolean },
+  input: { confirmation_id: string; high_value_confirmed?: boolean; high_value_token?: string; over_budget_confirmed?: boolean },
   channel = 'mcp',
 ) {
   const started = Date.now();
@@ -646,6 +672,21 @@ export async function placeOrder(
   const cart = await viewCart(profile);
   if (cart.empty || !cart.restaurant) {
     return { ok: false, error_code: 'EMPTY_CART', message: 'Cart is empty. Cannot place order.' };
+  }
+
+  if (cart.total > HIGH_VALUE_THRESHOLD_INR && channel === 'mcp') {
+    const expectedToken = createHash('sha256')
+      .update(`${profile.id}:${input.confirmation_id.trim()}:${cart.total}:hv`)
+      .digest('hex')
+      .slice(0, 16);
+    if (input.high_value_token !== expectedToken) {
+      return {
+        ok: false,
+        error_code: 'HIGH_VALUE_CONFIRMATION_REQUIRED',
+        high_value_token: expectedToken,
+        message: `Order exceeds ₹${HIGH_VALUE_THRESHOLD_INR}. Call place_order a second time with high_value_confirmed=true and high_value_token="${expectedToken}".`,
+      };
+    }
   }
 
   const currentHash = computeCartHash({
@@ -663,6 +704,7 @@ export async function placeOrder(
     p_order_id: orderId,
     p_current_cart_hash: currentHash,
     p_high_value_confirmed: Boolean(input.high_value_confirmed),
+    p_over_budget_confirmed: Boolean(input.over_budget_confirmed),
   });
 
   if (error) throw error;
