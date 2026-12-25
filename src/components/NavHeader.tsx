@@ -34,7 +34,10 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
       fetch('/api/profile')
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (active && d?.profile) setProfile(d.profile);
+          if (active && d?.profile) {
+            setProfile(d.profile);
+            loadCartCount();
+          }
         })
         .catch(() => undefined);
     };
@@ -51,7 +54,6 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
         .catch(() => undefined);
     };
     loadProfile();
-    loadCartCount();
     const onCartEvent = (ev: Event) => {
       const detail = (ev as CustomEvent<{ count?: number }>).detail;
       if (typeof detail?.count === 'number') setCartCount(detail.count);
@@ -186,7 +188,8 @@ export function NavHeader({ clerkEnabled }: { clerkEnabled: boolean }) {
           <span className="inline-flex items-center gap-1.5 truncate">
             <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-700" />
             <span>
-              ACTIVE GUARDRAILS: {profile.city.toUpperCase()} · {profile.diet.toUpperCase()}
+              <span className="hidden sm:inline">ACTIVE GUARDRAILS: </span>
+              {profile.city.toUpperCase()} · {profile.diet.toUpperCase()}
               {profile.allergens.length > 0 ? ` · NO ${profile.allergens.join(', ').toUpperCase()}` : ''} · ₹
               {profile.default_budget}
             </span>

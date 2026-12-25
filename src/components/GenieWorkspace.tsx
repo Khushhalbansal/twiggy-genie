@@ -566,7 +566,11 @@ export function GenieWorkspace() {
   ];
 
   const stampText = liveOrder ? 'MANIFESTED!' : preview ? 'LOCKED!' : 'READY!';
-  const ticketNumber = liveOrder ? liveOrder.order_id : preview ? preview.confirmation_id.slice(-4).toUpperCase() : '#042';
+  const ticketNumber = liveOrder
+    ? `#${liveOrder.order_id.slice(-4)}`
+    : preview
+      ? `#${preview.confirmation_id.slice(-4).toUpperCase()}`
+      : '#042';
 
   const renderOrderTicketBody = () => (
     <div className="font-mono text-[#14489B]">
@@ -576,7 +580,11 @@ export function GenieWorkspace() {
           GENIE ORDER TICKET {ticketNumber}
         </div>
         <div className="text-[10px] font-semibold uppercase tracking-widest text-[#14489B]/70">
-          {cart?.restaurant ? `${cart.restaurant.name} · ${cart.restaurant.city}` : 'Awaiting Your Wish'}
+          {cart?.restaurant
+            ? `${cart.restaurant.name} · ${cart.restaurant.city}`
+            : liveOrder
+              ? `${liveOrder.restaurant_name} · ${liveOrder.status}`
+              : 'Awaiting Your Wish'}
         </div>
       </div>
 
@@ -849,7 +857,7 @@ export function GenieWorkspace() {
                       handleHeroManifest();
                     }
                   }}
-                  placeholder='[ "Order something spicy veg under ₹300, no peanuts..." ]'
+                  placeholder='"Spicy veg dish under ₹300, no peanuts..."'
                   disabled={!ready || isBusy}
                   className="w-full resize-none bg-transparent text-sm font-medium text-[#16243D] placeholder:text-[#14489B]/55 outline-none"
                 />
@@ -909,16 +917,16 @@ export function GenieWorkspace() {
         {/* RIGHT COLUMN — Live Interactive Genie Chat Phone Mockup + Floating Food Stickers + 01/02/03 */}
         <div className="relative lg:col-span-4">
           {/* Floating Risograph Food Stickers */}
-          <div className="pointer-events-none absolute -left-8 top-6 z-0 hidden xl:block">
+          <div className="pointer-events-none absolute -left-6 top-6 z-0 hidden xl:block">
             <RamenSticker />
           </div>
-          <div className="pointer-events-none absolute -right-5 top-4 z-0 hidden xl:block">
+          <div className="pointer-events-none absolute right-0 top-4 z-20 hidden xl:block">
             <PizzaSticker />
           </div>
-          <div className="pointer-events-none absolute -left-7 bottom-24 z-0 hidden xl:block">
+          <div className="pointer-events-none absolute -left-5 bottom-24 z-0 hidden xl:block">
             <BobaSticker />
           </div>
-          <div className="pointer-events-none absolute -right-4 bottom-28 z-0 hidden xl:block">
+          <div className="pointer-events-none absolute right-0 bottom-28 z-20 hidden xl:block">
             <DumplingSticker />
           </div>
 
