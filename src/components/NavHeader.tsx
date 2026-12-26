@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, LogIn, ShieldCheck, ShoppingCart } from 'lucide-react';
+import { ArrowUpRight, LogIn, ShieldCheck, ShoppingCart, Snowflake } from 'lucide-react';
 import { TwiggyLogo } from './TwiggyLogo';
 
 interface ProfileChip {
@@ -31,6 +31,40 @@ export function NavHeader() {
   const [cartCount, setCartCount] = useState(0);
   const [showPrefTip, setShowPrefTip] = useState(false);
   const [activeGroupCode, setActiveGroupCode] = useState<string | null>(null);
+  const [frostMode, setFrostMode] = useState(false);
+
+  useEffect(() => {
+    const syncFrost = () => {
+      try {
+        setFrostMode(localStorage.getItem('twiggy_theme') === 'frost');
+      } catch {
+        // ignore storage errors
+      }
+    };
+    const id = window.setTimeout(syncFrost, 0);
+    window.addEventListener('twiggy:theme-changed', syncFrost);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener('twiggy:theme-changed', syncFrost);
+    };
+  }, []);
+
+  const toggleFrostTheme = () => {
+    const next = !frostMode;
+    setFrostMode(next);
+    try {
+      if (next) {
+        document.documentElement.dataset.theme = 'frost';
+        localStorage.setItem('twiggy_theme', 'frost');
+      } else {
+        delete document.documentElement.dataset.theme;
+        localStorage.setItem('twiggy_theme', 'classic');
+      }
+      window.dispatchEvent(new Event('twiggy:theme-changed'));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -156,7 +190,7 @@ export function NavHeader() {
   };
 
   return (
-    <header className="sticky top-0 z-40 shrink-0 border-b-[2.5px] border-[#14489B] bg-[#FAF5EA]/95 backdrop-blur">
+    <header className="frost-header sticky top-0 z-40 shrink-0 border-b-[2.5px] border-[#14489B] bg-[#FAF5EA]/95 backdrop-blur">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link href="/" className="group flex shrink-0 items-center gap-2">
@@ -189,6 +223,20 @@ export function NavHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleFrostTheme}
+            title={frostMode ? 'Switch back to Classic Zine theme' : 'Activate Frost & Feast winter snowfall theme'}
+            aria-pressed={frostMode}
+            className={`font-zine inline-flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#14489B] px-2.5 py-1.5 text-[11px] tracking-wide transition ${
+              frostMode
+                ? 'bg-[#bae6fd] text-[#0E3575] shadow-[2.5px_2.5px_0_#14489B]'
+                : 'bg-[#FFFDF8] text-[#14489B] hover:bg-[#e0f2fe]'
+            }`}
+          >
+            <Snowflake className={`h-3.5 w-3.5 ${frostMode ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }} />
+            <span className="hidden md:inline">{frostMode ? 'FROST & FEAST' : 'FROST MODE'}</span>
+          </button>
           {activeGroupCode && !pathname.startsWith('/group/') && (
             <Link
               href={`/group/${activeGroupCode}`}

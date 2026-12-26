@@ -222,7 +222,7 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
       injection_detected: sanitized.hadInjection,
       injection_signals: sanitized.injectionSignals,
       safe_dish_count: safeDishes.length,
-      matching_dishes: matchingDishes.slice(0, 5).map((d) => ({
+      matching_dishes: matchingDishes.slice(0, channel === 'agent' ? 4 : 5).map((d) => ({
         id: d.id,
         name: d.name,
         price: d.price,
@@ -238,7 +238,8 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
   }
 
   results.sort((a, b) => b.rankScore - a.rankScore || a.eta_minutes - b.eta_minutes);
-  const limited = results.slice(0, Math.min(input.limit ?? 8, 20)).map((item) => {
+  const defaultLimit = channel === 'agent' ? 5 : 8;
+  const limited = results.slice(0, Math.min(input.limit ?? defaultLimit, 20)).map((item) => {
     const copy = { ...item } as Record<string, unknown>;
     delete copy.rankScore;
     return copy as Omit<typeof item, 'rankScore'>;

@@ -20,12 +20,15 @@ export interface ModelCandidate {
 const cooldownUntil = new Map<string, number>();
 
 export function isRateLimitOrQuotaError(msg: string): boolean {
-  return /503|high demand|unavailable|429|quota|rate.?limit|resource_exhausted/i.test(msg);
+  return /503|502|504|500|high demand|unavailable|429|413|402|quota|rate.?limit|resource_exhausted|request too large|tokens? per minute|\btpm\b|too many tokens|context.?length|credit|billing|insufficient|balance|payment|overloaded|decommissioned|does not exist|capacity/i.test(
+    msg,
+  );
 }
 
 export function markModelCooldown(modelLabel: string, errMsg: string) {
-  const isDailyQuota = /per day|quota/i.test(errMsg);
-  const ttlMs = isDailyQuota ? 30 * 60_000 : 90_000;
+  const isDailyOrBilling = /per day|quota|credit|billing|insufficient|decommissioned|does not exist/i.test(errMsg);
+  const isPayloadTooLarge = /413|request too large|tokens? per minute|\btpm\b/i.test(errMsg);
+  const ttlMs = isDailyOrBilling ? 30 * 60_000 : isPayloadTooLarge ? 60_000 : 90_000;
   cooldownUntil.set(modelLabel, Date.now() + ttlMs);
 }
 
@@ -81,7 +84,7 @@ export function streamTextWithFallback(
       let lastError = fallbackErrorText;
       for (let i = 0; i < chain.length; i++) {
         const candidate = chain[i];
-        let emittedContent = false;
+        let emittedText = false;
         let hitRecoverableError = false;
 
         try {
@@ -110,19 +113,19 @@ export function streamTextWithFallback(
             if (done) break;
             if (value.type === 'error') {
               const errMsg = String((value as { errorText?: string }).errorText ?? lastError);
-              if (isRateLimitOrQuotaError(errMsg) && !emittedContent && i < chain.length - 1) {
+              if (isRateLimitOrQuotaError(errMsg) && !emittedText && i < chain.length - 1) {
                 markModelCooldown(candidate.modelLabel, errMsg);
                 hitRecoverableError = true;
                 break;
               }
             }
-            if (value.type === 'text-delta' || value.type === 'tool-input-start' || value.type === 'tool-output-available') {
-              emittedContent = true;
+            if (value.type === 'text-delta') {
+              emittedText = true;
             }
             writer.write(value);
           }
 
-          if (!hitRecoverableError || emittedContent) return;
+          if (!hitRecoverableError || emittedText) return;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           lastError = msg;

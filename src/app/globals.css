@@ -187,3 +187,43 @@ code, pre, .font-mono {
     animation: none;
   }
 }
+
+/* ── FROST & FEAST Winter Theme ── */
+html[data-theme='frost'] {
+  --zine-paper: #f2f8ff;
+  --zine-receipt: #f8fcff;
+  --background: #b9dcf7;
+}
+
+html[data-theme='frost'] body {
+  background: linear-gradient(160deg, #9ecaf0 0%, #d5ecfc 48%, #a6d1f5 100%);
+  background-attachment: fixed;
+}
+
+html[data-theme='frost'] .zine-paper {
+  background-color: #f2f8ff;
+  background-image:
+    radial-gradient(rgba(20, 72, 155, 0.08) 1.2px, transparent 1.2px),
+    radial-gradient(rgba(125, 211, 252, 0.25) 1.6px, transparent 1.6px);
+  background-size: 26px 26px;
+  background-position: 0 0, 13px 13px;
+}
+
+html[data-theme='frost'] .zine-hero-text {
+  color: #0e3575;
+  text-shadow: 3px 3px 0 rgba(125, 211, 252, 0.85);
+}
+
+html[data-theme='frost'] .zine-torn-slab {
+  background: #e6f3ff;
+  border-color: #93c5fd;
+}
+
+html[data-theme='frost'] .frost-header {
+  background-color: rgba(240, 249, 255, 0.92);
+}
+
+html[data-theme='frost'] .frost-frame {
+  background-color: #f2f8ff;
+  box-shadow: 0 12px 44px rgba(14, 53, 117, 0.26), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
