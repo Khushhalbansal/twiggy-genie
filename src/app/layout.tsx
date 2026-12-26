@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${anton.variable} ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}>
+    <html lang="en" data-theme="frost" className={`${anton.variable} ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}>
       <body className="min-h-full bg-[#FDB813] p-1.5 text-[#16243D] sm:p-3 lg:p-4">
         <div className="frost-frame mx-auto flex min-h-[calc(100dvh-0.75rem)] max-w-[1440px] flex-col overflow-hidden rounded-lg border-[3px] border-[#14489B] bg-[#FAF5EA] shadow-[0_12px_40px_rgba(14,53,117,0.22)] sm:min-h-[calc(100dvh-1.5rem)] lg:min-h-[calc(100dvh-2rem)]">
           {/* Retro Browser Window Top Bar */}

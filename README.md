@@ -25,7 +25,12 @@
 
 ## 📸 Live App Screenshots
 
-### Desktop Home — *Speak to Eat.* Zine UI
+### Desktop Home — *Speak to Eat.* Zine UI (`FROST & FEAST` Default Theme)
+<p align="center">
+  <img src="docs/screenshots/home-frost.jpg" width="100%" alt="Twiggy Genie Frost & Feast Winter Theme — falling snow, tilted ledge snow caps, and yellow ATV snow-blower cleaner" />
+</p>
+
+### Classic Marigold Zine Theme
 <p align="center">
   <img src="docs/screenshots/home-desktop.png" width="100%" alt="Twiggy Genie Desktop Home — SPEAK TO EAT zine UI with taped receipt ticket, phone chat mockup, and 6 Nano Banana illustrations" />
 </p>
@@ -97,7 +102,7 @@ Designed as an energetic, retro risograph **“Speak to Eat”** food zine with 
 - **Interactive Phone Chat Mockup:** Floating cobalt smartphone running the live streaming Genie Agent with collapsible **`Verified Safe` / `Sanitized`** MCP tool traces, inline **`Confirm & Place`** button, voice input/TTS, `New Chat` reset, and `sessionStorage` tab-switch persistence.
 - **10 Custom Cartoon/Anime Foodie Avatars:** Selectable at Sign Up and `/profile`, automatically synced across the navbar and every member's **`GROUP MEMBERS`** card.
 - **Matching Noodle-Box Favicon (`src/app/icon.svg`):** Crisp cobalt & marigold takeout-box favicon matching the navbar brand mark.
-- **`FROST & FEAST` Winter Theme (Optional Toggle in Navbar):** Toggleable frosted-ice mode with 3-layer parallax falling snow (automatically dimmed over receipt & chat text for crisp readability), tilted-surface snow caps hugging `SPEAK TO EAT.`, the serrated bill teeth, the outer blue phone bezel, and the manifest box, **one patrolling yellow ATV snow-blower cleaner** that sweeps edge-to-edge in top-to-bottom order (staying visible while scrolling on mobile), and **interactive mouse-hover throwable snowballs** that shatter under gravity!
+- **`FROST & FEAST` Winter Theme (Default — Toggleable in Navbar):** Starts in frosted-ice mode by default (toggle back to Classic Marigold anytime) with 3-layer parallax falling snow (automatically dimmed over receipt & chat text for crisp readability), tilted-surface snow caps hugging `SPEAK TO EAT.`, the serrated bill teeth, the outer blue phone bezel, and the manifest box, **one patrolling yellow ATV snow-blower cleaner** that sweeps edge-to-edge in top-to-bottom order (staying visible while scrolling on mobile), and **interactive mouse-hover throwable snowballs** that shatter under gravity!
 
 <div align="center">
   <img src="public/images/avatars/avatar-1.jpg" width="64" alt="Noodle Foodie" />

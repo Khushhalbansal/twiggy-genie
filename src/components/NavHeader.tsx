@@ -31,12 +31,13 @@ export function NavHeader() {
   const [cartCount, setCartCount] = useState(0);
   const [showPrefTip, setShowPrefTip] = useState(false);
   const [activeGroupCode, setActiveGroupCode] = useState<string | null>(null);
-  const [frostMode, setFrostMode] = useState(false);
+  const [frostMode, setFrostMode] = useState(true);
 
   useEffect(() => {
     const syncFrost = () => {
       try {
-        setFrostMode(localStorage.getItem('twiggy_theme') === 'frost');
+        const saved = localStorage.getItem('twiggy_theme');
+        setFrostMode(saved !== 'classic');
       } catch {
         // ignore storage errors
       }

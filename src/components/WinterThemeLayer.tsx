@@ -108,11 +108,14 @@ export function WinterThemeLayer() {
     };
 
     try {
-      if (localStorage.getItem('twiggy_theme') === 'frost') {
+      const saved = localStorage.getItem('twiggy_theme');
+      if (saved === 'classic') {
+        delete document.documentElement.dataset.theme;
+      } else {
         document.documentElement.dataset.theme = 'frost';
       }
     } catch {
-      // ignore storage errors
+      document.documentElement.dataset.theme = 'frost';
     }
 
     sync();
