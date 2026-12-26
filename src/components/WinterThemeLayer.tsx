@@ -38,10 +38,45 @@ interface Ledge {
   x: number;
   y: number;
   w: number;
+  angle: number; // CSS rotation angle in radians so snow hugs tilted elements (e.g. phone)
+  insetX: number; // horizontal trim for rounded corners
+  offsetY: number; // small vertical tuck so snow rests directly on ink/bezel
   colW: number;
   maxH: number;
   heights: Float32Array;
   isGround: boolean;
+}
+
+function getElementRotationRad(el: HTMLElement): number {
+  const tr = window.getComputedStyle(el).transform;
+  if (!tr || tr === 'none') return 0;
+  const m = tr.match(/matrix\(([^)]+)\)/);
+  if (!m) return 0;
+  const parts = m[1].split(',').map((s) => parseFloat(s.trim()));
+  if (parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) return 0;
+  return Math.atan2(parts[1], parts[0]);
+}
+
+function computeTopSurface(el: HTMLElement, insetX: number, offsetY: number) {
+  const r = el.getBoundingClientRect();
+  const angle = getElementRotationRad(el);
+  const w = Math.max(40, el.offsetWidth || r.width);
+  const h = Math.max(20, el.offsetHeight || r.height);
+  const cx = r.left + r.width * 0.5;
+  const cy = r.top + r.height * 0.5;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // Top-left corner in local coordinates (insetX to avoid overhanging rounded corners)
+  const lx = -w * 0.5 + insetX;
+  const ly = -h * 0.5 + offsetY;
+  const x = cx + lx * cos - ly * sin;
+  const y = cy + lx * sin + ly * cos;
+  return { x, y, w: Math.max(30, w - insetX * 2), angle };
+}
+
+function surfaceYAt(l: Ledge, worldX: number): number {
+  if (l.isGround || Math.abs(l.angle) < 0.0005) return l.y;
+  return l.y + (worldX - l.x) * Math.tan(l.angle);
 }
 
 interface RectBox {
@@ -216,23 +251,23 @@ export function WinterThemeLayer() {
         });
       readabilityZones = zones;
 
-      // Exact top-to-bottom route on main page:
-      // 1) SPEAK TO EAT (h1) -> 2) Bill (.zine-receipt) -> 3) Phone (outer blue bezel) -> 4) Manifest box -> 5) Ground
-      const routeSelectors: string[] = [
-        'main h1',
-        'main .zine-receipt',
-        'main [data-snow-ledge="phone"]',
-        'main .zine-torn-slab',
+      const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 72;
+
+      const accepted: { el: HTMLElement; insetX: number; offsetY: number }[] = [];
+      const routeSpecs: { sel: string; insetX: number; offsetY: number }[] = [
+        { sel: 'main h1', insetX: 4, offsetY: 5 },
+        { sel: 'main .zine-receipt', insetX: 4, offsetY: 2 },
+        { sel: 'main [data-snow-ledge="phone"]', insetX: 16, offsetY: 3 },
+        { sel: 'main .zine-torn-slab', insetX: 10, offsetY: 2 },
       ];
 
-      const accepted: { el: HTMLElement; rect: DOMRect }[] = [];
-      for (const sel of routeSelectors) {
-        const el = document.querySelector<HTMLElement>(sel);
+      for (const spec of routeSpecs) {
+        const el = document.querySelector<HTMLElement>(spec.sel);
         if (!el || el.closest('header') || el.closest('nav')) continue;
         const rect = el.getBoundingClientRect();
         if (rect.width < 90 || rect.height < 28) continue;
-        if (rect.top < 72 || rect.top > height - 70) continue;
-        accepted.push({ el, rect });
+        if (rect.top < headerBottom + 4 || rect.top > height - 70) continue;
+        accepted.push({ el, insetX: spec.insetX, offsetY: spec.offsetY });
       }
 
       // Fallback on secondary pages (/orders, /group, /profile, etc.) where homepage elements aren't mounted
@@ -242,24 +277,29 @@ export function WinterThemeLayer() {
           if (el.closest('header') || el.closest('nav') || el.closest('[data-snow-ledge="phone"]')) continue;
           const rect = el.getBoundingClientRect();
           if (rect.width < 110 || rect.width > width * 0.92 || rect.height < 36) continue;
-          if (rect.top < 78 || rect.top > height - 80) continue;
-          const overlaps = accepted.some(
-            (a) => Math.abs(a.rect.top - rect.top) < 20 && Math.min(a.rect.right, rect.right) - Math.max(a.rect.left, rect.left) > 60,
-          );
-          if (!overlaps) accepted.push({ el, rect });
+          if (rect.top < headerBottom + 4 || rect.top > height - 80) continue;
+          const overlaps = accepted.some((a) => {
+            const ar = a.el.getBoundingClientRect();
+            return Math.abs(ar.top - rect.top) < 20 && Math.min(ar.right, rect.right) - Math.max(ar.left, rect.left) > 60;
+          });
+          if (!overlaps) accepted.push({ el, insetX: 8, offsetY: 2 });
           if (accepted.length >= 6) break;
         }
       }
 
       accepted.forEach((item, idx) => {
-        const cols = Math.max(6, Math.ceil(item.rect.width / COL_W) + 1);
+        const surf = computeTopSurface(item.el, item.insetX, item.offsetY);
+        const cols = Math.max(6, Math.ceil(surf.w / COL_W) + 1);
         next.push({
-          key: `ledge-${idx}-${Math.round(item.rect.left)}`,
+          key: `ledge-${idx}-${Math.round(surf.x)}`,
           el: item.el,
-          x: item.rect.left,
-          y: item.rect.top,
-          w: item.rect.width,
-          colW: item.rect.width / (cols - 1),
+          x: surf.x,
+          y: surf.y,
+          w: surf.w,
+          angle: surf.angle,
+          insetX: item.insetX,
+          offsetY: item.offsetY,
+          colW: surf.w / (cols - 1),
           maxH: MAX_CARD_SNOW,
           heights: getOrCreateHeights(item.el, cols, false),
           isGround: false,
@@ -273,6 +313,9 @@ export function WinterThemeLayer() {
         x: 0,
         y: height,
         w: width,
+        angle: 0,
+        insetX: 0,
+        offsetY: 0,
         colW: COL_W,
         maxH: MAX_GROUND_SNOW,
         heights: gHeights,
@@ -381,25 +424,28 @@ export function WinterThemeLayer() {
       const cols = l.heights.length;
       if (cols < 2) return;
       ctx.save();
+      ctx.translate(l.x, l.y);
+      if (l.angle) ctx.rotate(l.angle);
+
       ctx.beginPath();
-      ctx.moveTo(l.x, l.y + 1);
+      ctx.moveTo(0, 1.5);
       for (let i = 0; i < cols; i++) {
-        const px = l.x + i * l.colW;
-        const py = l.y - l.heights[i];
+        const px = i * l.colW;
+        const py = -l.heights[i];
         if (i === 0) {
           ctx.lineTo(px, py);
         } else {
-          const prevX = l.x + (i - 1) * l.colW;
-          const prevY = l.y - l.heights[i - 1];
+          const prevX = (i - 1) * l.colW;
+          const prevY = -l.heights[i - 1];
           const midX = (prevX + px) * 0.5;
           const midY = (prevY + py) * 0.5;
           ctx.quadraticCurveTo(prevX, prevY, midX, midY);
         }
       }
-      ctx.lineTo(l.x + l.w, l.y + 1);
+      ctx.lineTo(l.w, 1.5);
       ctx.closePath();
 
-      const grad = ctx.createLinearGradient(0, l.y - l.maxH, 0, l.y + 2);
+      const grad = ctx.createLinearGradient(0, -l.maxH, 0, 2);
       grad.addColorStop(0, 'rgba(255, 255, 255, 0.99)');
       grad.addColorStop(0.65, 'rgba(232, 244, 255, 0.96)');
       grad.addColorStop(1, 'rgba(191, 219, 247, 0.94)');
@@ -455,11 +501,12 @@ export function WinterThemeLayer() {
       ctx.restore();
     };
 
-    const drawSnowBlowerATV = (t: number) => {
+    const drawSnowBlowerATV = (t: number, slopeAngle = 0) => {
       const bounce = reduceMotion || plow.jumping ? 0 : Math.sin(t * 0.02) * 1.0;
 
       ctx.save();
       ctx.translate(plow.x, plow.y + bounce);
+      if (slopeAngle) ctx.rotate(slopeAngle);
       ctx.scale(plow.dir * plow.scale, plow.scale);
 
       // Shadow
@@ -656,14 +703,16 @@ export function WinterThemeLayer() {
       ctx.clearRect(0, 0, width, height);
       const wind = Math.sin(t * 0.00055) * 0.32;
 
-      // Refresh dynamic ledge coordinates every frame (cheap DOM rect read on <= 10 elements)
+      // Refresh dynamic tilted ledge coordinates every frame (cheap DOM rect read on <= 6 elements)
+      const activeHeaderBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 72;
       for (const l of ledges) {
         if (l.el) {
-          const r = l.el.getBoundingClientRect();
-          l.x = r.left;
-          l.y = r.top;
-          l.w = r.width;
-          l.colW = r.width / Math.max(1, l.heights.length - 1);
+          const surf = computeTopSurface(l.el, l.insetX, l.offsetY);
+          l.x = surf.x;
+          l.y = surf.y;
+          l.w = surf.w;
+          l.angle = surf.angle;
+          l.colW = surf.w / Math.max(1, l.heights.length - 1);
         }
       }
 
@@ -685,13 +734,15 @@ export function WinterThemeLayer() {
           if (f.x < -12) f.x = width + 10;
           if (f.x > width + 12) f.x = -10;
 
-          // Check collision with any ledge top edge (bill, phone, heading, card, or bottom ground)
+          // Check collision with any ledge top edge (exact tilted surface so snow never floats in mid-air!)
           let landed = false;
           for (const l of ledges) {
+            if (!l.isGround && l.y < activeHeaderBottom + 2) continue;
             if (f.x < l.x || f.x > l.x + l.w) continue;
             const col = Math.max(0, Math.min(l.heights.length - 1, Math.floor((f.x - l.x) / l.colW)));
-            const topY = l.y - l.heights[col];
-            const hitBand = l.isGround ? f.y >= topY : f.y >= topY && f.y <= l.y + 8 && f.vy > 0;
+            const surfY = surfaceYAt(l, f.x);
+            const topY = surfY - l.heights[col];
+            const hitBand = l.isGround ? f.y >= topY : f.y >= topY && f.y <= surfY + 8 && f.vy > 0;
             if (hitBand) {
               const add = l.isGround ? f.r * 0.52 : f.r * 0.42;
               l.heights[col] = Math.min(l.maxH, l.heights[col] + add);
@@ -732,8 +783,9 @@ export function WinterThemeLayer() {
         }
       }
 
-      // 2) Smooth & draw all snow ledges (bill, phone, headline, cards, ground)
+      // 2) Smooth & draw all snow ledges (skipping ledges scrolled behind sticky header)
       for (const l of ledges) {
+        if (!l.isGround && l.y < activeHeaderBottom + 2) continue;
         if (!reduceMotion && l.heights.length > 2) {
           for (let i = 1; i < l.heights.length - 1; i++) {
             const avg = (l.heights[i - 1] + l.heights[i + 1]) * 0.5;
@@ -747,8 +799,10 @@ export function WinterThemeLayer() {
       let scoopingNow = false;
       if (pointer.x > -500 && !reduceMotion) {
         for (const l of ledges) {
+          if (!l.isGround && l.y < activeHeaderBottom + 2) continue;
           if (pointer.x < l.x - 10 || pointer.x > l.x + l.w + 10) continue;
-          const nearTop = Math.abs(pointer.y - (l.y - l.maxH * 0.35)) < (l.isGround ? 36 : 24);
+          const surfY = surfaceYAt(l, pointer.x);
+          const nearTop = Math.abs(pointer.y - (surfY - l.maxH * 0.35)) < (l.isGround ? 36 : 24);
           if (!nearTop) continue;
           const col = Math.max(0, Math.min(l.heights.length - 1, Math.floor((pointer.x - l.x) / l.colW)));
           let scooped = 0;
@@ -793,11 +847,13 @@ export function WinterThemeLayer() {
         b.y += b.vy;
 
         let smashed = false;
-        // Check impact against lower ledges
+        // Check impact against lower ledges (using exact tilted surfaceY)
         for (const l of ledges) {
+          if (!l.isGround && l.y < activeHeaderBottom + 2) continue;
           if (b.x < l.x || b.x > l.x + l.w) continue;
-          const hitY = l.y - 4;
-          if (b.vy > 0 && b.y + b.r >= hitY && b.y - b.r <= l.y + 12) {
+          const surfY = surfaceYAt(l, b.x);
+          const hitY = surfY - 4;
+          if (b.vy > 0 && b.y + b.r >= hitY && b.y - b.r <= surfY + 12) {
             spawnSplatter(b.x, hitY, Math.round(10 + b.r * 0.9), 1.1);
             smashed = true;
             break;
@@ -835,8 +891,9 @@ export function WinterThemeLayer() {
             spawnSplatter(plow.x, plow.y, 7, 0.7);
           }
         } else {
-          plow.y = currentLedge.isGround ? height - 4 : currentLedge.y;
-          plow.scale = currentLedge.isGround ? 0.84 : 0.56;
+          const isMobile = width < 640;
+          plow.y = currentLedge.isGround ? height - 4 : surfaceYAt(currentLedge, plow.x);
+          plow.scale = currentLedge.isGround ? (isMobile ? 0.68 : 0.84) : isMobile ? 0.48 : 0.56;
           plow.x += plow.dir * (currentLedge.isGround ? plow.speed : plow.speed * 0.8);
 
           const minX = currentLedge.x + (currentLedge.isGround ? 36 : 12);
@@ -935,7 +992,8 @@ export function WinterThemeLayer() {
         ctx.fill();
       }
 
-      drawSnowBlowerATV(t);
+      const activePlowLedge = plow.jumping ? null : ledges.find((l) => l.el === plow.activeLedge);
+      drawSnowBlowerATV(t, activePlowLedge?.angle ?? 0);
       rafId = requestAnimationFrame(tick);
     };
 

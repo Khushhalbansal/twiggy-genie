@@ -191,13 +191,13 @@ export function NavHeader() {
 
   return (
     <header className="frost-header sticky top-0 z-40 shrink-0 border-b-[2.5px] border-[#14489B] bg-[#FAF5EA]/95 backdrop-blur">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link href="/" className="group flex shrink-0 items-center gap-2">
-            <TwiggyLogo className="h-9 w-9 shrink-0 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105 sm:h-10 sm:w-10" />
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-5 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+          <Link href="/" className="group flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <TwiggyLogo className="h-8 w-8 shrink-0 transition-transform duration-200 group-hover:-rotate-6 group-hover:scale-105 sm:h-10 sm:w-10" />
             <div className="font-zine leading-[0.95] text-[#14489B]">
-              <div className="text-sm sm:text-base">TWIGGY</div>
-              <div className="text-sm sm:text-base">GENIE AI</div>
+              <div className="text-[13px] sm:text-base">TWIGGY</div>
+              <div className="text-[13px] sm:text-base">GENIE AI</div>
             </div>
           </Link>
         </div>
@@ -222,15 +222,15 @@ export function NavHeader() {
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={toggleFrostTheme}
             title={frostMode ? 'Switch back to Classic Zine theme' : 'Activate Frost & Feast winter snowfall theme'}
             aria-pressed={frostMode}
-            className={`font-zine inline-flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#14489B] px-2.5 py-1.5 text-[11px] tracking-wide transition ${
+            className={`font-zine inline-flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#14489B] p-1.5 text-[11px] tracking-wide transition sm:px-2.5 ${
               frostMode
-                ? 'bg-[#bae6fd] text-[#0E3575] shadow-[2.5px_2.5px_0_#14489B]'
+                ? 'bg-[#bae6fd] text-[#0E3575] shadow-[2px_2px_0_#14489B]'
                 : 'bg-[#FFFDF8] text-[#14489B] hover:bg-[#e0f2fe]'
             }`}
           >
@@ -240,7 +240,7 @@ export function NavHeader() {
           {activeGroupCode && !pathname.startsWith('/group/') && (
             <Link
               href={`/group/${activeGroupCode}`}
-              className="zine-btn-yellow font-zine inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs tracking-wide"
+              className="zine-btn-yellow font-zine hidden items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs tracking-wide sm:inline-flex"
             >
               ← RETURN TO GROUP
             </Link>
@@ -257,7 +257,7 @@ export function NavHeader() {
           <button
             type="button"
             onClick={handleCartClick}
-            className="zine-btn-blue font-zine inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs tracking-wide"
+            className="zine-btn-blue font-zine inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] tracking-wide sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs"
           >
             <ShoppingCart className="h-3.5 w-3.5" strokeWidth={2.5} />
             CART ({cartCount})
@@ -266,7 +266,7 @@ export function NavHeader() {
           {profile?.email ? (
             <Link
               href="/profile"
-              className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#14489B] bg-[#FFFDF8] p-0.5 pr-2.5 text-[11px] font-bold text-[#14489B] transition hover:bg-[#FDB813]/25"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#14489B] bg-[#FFFDF8] p-0.5 text-[11px] font-bold text-[#14489B] transition hover:bg-[#FDB813]/25 sm:pr-2.5"
               title="Edit Profile & Avatar"
             >
               <img
@@ -279,7 +279,7 @@ export function NavHeader() {
           ) : (
             <Link
               href="/login"
-              className="inline-flex items-center gap-1 rounded-full border-2 border-[#14489B] bg-[#FFFDF8] px-3 py-1 font-zine text-xs tracking-wide text-[#14489B] transition hover:bg-[#FDB813]/25"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#14489B] bg-[#FFFDF8] px-2.5 py-1 font-zine text-[11px] tracking-wide text-[#14489B] transition hover:bg-[#FDB813]/25 sm:px-3 sm:text-xs"
             >
               <LogIn className="h-3.5 w-3.5" />
               SIGN IN
@@ -308,6 +308,18 @@ export function NavHeader() {
           );
         })}
       </nav>
+
+      {/* Mobile-only Return to Group bar (keeps top header uncluttered & overlap-free) */}
+      {activeGroupCode && !pathname.startsWith('/group/') && (
+        <div className="flex items-center justify-center border-t border-[#14489B]/20 bg-[#FDB813]/35 px-3 py-1 sm:hidden">
+          <Link
+            href={`/group/${activeGroupCode}`}
+            className="font-zine inline-flex items-center gap-1 text-[11px] tracking-wide text-[#14489B] hover:underline"
+          >
+            ← RETURN TO GROUP {activeGroupCode.slice(-4)}
+          </Link>
+        </div>
+      )}
 
       {/* Active Safety Guardrail Strip + Optional New-User Preference Arrow Tooltip */}
       {profile && (
