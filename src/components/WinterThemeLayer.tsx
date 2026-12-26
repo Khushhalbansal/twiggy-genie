@@ -24,11 +24,40 @@ interface SprayParticle {
   maxLife: number;
 }
 
+interface FallingSnowball {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+}
+
+interface Ledge {
+  key: string;
+  el: HTMLElement | null; // null = bottom ground bank
+  x: number;
+  y: number;
+  w: number;
+  colW: number;
+  maxH: number;
+  heights: Float32Array;
+  isGround: boolean;
+}
+
+interface RectBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 /**
- * Full-viewport non-blocking canvas for the "FROST & FEAST" winter theme:
- * - 3-layer parallax falling snow with mouse-reactive drift
- * - Accumulating snow bank along the bottom edge
- * - Yellow ATV snow-blower cleaner car constantly plowing & spraying snow clear
+ * Full-viewport non-blocking canvas for "FROST & FEAST":
+ * - 3-layer parallax snow (dims slightly over receipt/chat so text stays crystal clear)
+ * - Snow gathers as puffy white caps along the TOP edges of headings, cards, phone & bill
+ * - Single yellow ATV snow-blower car patrols & cleans snow from every ledge + ground
+ * - Hovering over snow collects it into a growing snowball; throwing/dropping it into open air
+ *   makes it fall under gravity and shatter into flying snow chunks!
  */
 export function WinterThemeLayer() {
   const [enabled, setEnabled] = useState(false);
@@ -37,16 +66,14 @@ export function WinterThemeLayer() {
   useEffect(() => {
     const sync = () => {
       try {
-        const isFrost = document.documentElement.dataset.theme === 'frost';
-        setEnabled(isFrost);
+        setEnabled(document.documentElement.dataset.theme === 'frost');
       } catch {
         setEnabled(false);
       }
     };
 
     try {
-      const saved = localStorage.getItem('twiggy_theme');
-      if (saved === 'frost') {
+      if (localStorage.getItem('twiggy_theme') === 'frost') {
         document.documentElement.dataset.theme = 'frost';
       }
     } catch {
@@ -71,32 +98,175 @@ export function WinterThemeLayer() {
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const COL_W = 6;
-    const MAX_SNOW_H = 38;
-    let snowHeights: Float32Array;
+    const COL_W = 8;
+    const MAX_CARD_SNOW = 14;
+    const MAX_GROUND_SNOW = 38;
+
+    let ledges: Ledge[] = [];
+    const ledgeCache = new Map<HTMLElement, Float32Array>();
+    let readabilityZones: RectBox[] = [];
     let flakes: Snowflake[] = [];
     const spray: SprayParticle[] = [];
+    const snowballs: FallingSnowball[] = [];
 
-    const pointer = { x: -999, y: -999 };
+    const pointer = {
+      x: -999,
+      y: -999,
+      prevX: -999,
+      prevY: -999,
+      vx: 0,
+      vy: 0,
+      lastMoveAt: 0,
+    };
+
+    const heldBall = {
+      r: 0,
+      lastSnowAt: 0,
+    };
+
     const onPointerMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (pointer.prevX > -500) {
+        const dt = Math.max(8, now - pointer.lastMoveAt);
+        pointer.vx = Math.max(-14, Math.min(14, ((e.clientX - pointer.prevX) / dt) * 16));
+        pointer.vy = Math.max(-14, Math.min(14, ((e.clientY - pointer.prevY) / dt) * 16));
+      }
+      pointer.prevX = e.clientX;
+      pointer.prevY = e.clientY;
       pointer.x = e.clientX;
       pointer.y = e.clientY;
+      pointer.lastMoveAt = now;
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+
+    const onPointerLeave = () => {
+      if (heldBall.r >= 5) {
+        snowballs.push({
+          x: pointer.x,
+          y: pointer.y,
+          vx: pointer.vx * 0.65,
+          vy: Math.max(-2, pointer.vy * 0.5),
+          r: heldBall.r,
+        });
+      }
+      heldBall.r = 0;
+      pointer.x = -999;
+      pointer.y = -999;
+    };
+    window.addEventListener('pointerleave', onPointerLeave);
 
     const makeFlake = (randomY = false): Snowflake => {
       const layer = Math.random() < 0.45 ? 0 : Math.random() < 0.8 ? 1 : 2;
       return {
         x: Math.random() * width,
-        y: randomY ? Math.random() * height : -10 - Math.random() * 40,
-        r: layer === 0 ? 1.4 + Math.random() * 1.1 : layer === 1 ? 2.2 + Math.random() * 1.6 : 3.2 + Math.random() * 2.1,
-        vy: layer === 0 ? 0.55 + Math.random() * 0.45 : layer === 1 ? 0.95 + Math.random() * 0.65 : 1.45 + Math.random() * 0.85,
-        vx: (Math.random() - 0.5) * 0.45,
+        y: randomY ? Math.random() * height : -12 - Math.random() * 40,
+        r: layer === 0 ? 1.3 + Math.random() * 1.1 : layer === 1 ? 2.1 + Math.random() * 1.5 : 3.0 + Math.random() * 1.8,
+        vy: layer === 0 ? 0.55 + Math.random() * 0.45 : layer === 1 ? 0.95 + Math.random() * 0.6 : 1.4 + Math.random() * 0.8,
+        vx: (Math.random() - 0.5) * 0.4,
         wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: 0.01 + Math.random() * 0.025,
-        opacity: layer === 0 ? 0.55 : layer === 1 ? 0.78 : 0.95,
+        wobbleSpeed: 0.01 + Math.random() * 0.022,
+        opacity: layer === 0 ? 0.5 : layer === 1 ? 0.72 : 0.9,
         layer,
       };
+    };
+
+    const getOrCreateHeights = (keyEl: HTMLElement | null, cols: number, isGround: boolean): Float32Array => {
+      if (keyEl && ledgeCache.has(keyEl)) {
+        const prev = ledgeCache.get(keyEl)!;
+        if (prev.length === cols) return prev;
+        const resized = new Float32Array(cols);
+        for (let i = 0; i < Math.min(prev.length, cols); i++) resized[i] = prev[i];
+        ledgeCache.set(keyEl, resized);
+        return resized;
+      }
+      const arr = new Float32Array(cols);
+      // Pre-seed gentle snow frosting so the page looks magical immediately
+      const base = isGround ? 11 : 4.5;
+      const amp = isGround ? 5 : 2.2;
+      for (let i = 0; i < cols; i++) {
+        arr[i] = base + Math.sin(i * 0.25) * amp + Math.random() * (isGround ? 5 : 2.8);
+      }
+      if (keyEl) ledgeCache.set(keyEl, arr);
+      return arr;
+    };
+
+    const groundHeightsForWidth = (w: number): Float32Array => {
+      const cols = Math.ceil(w / COL_W) + 1;
+      const existing = ledges.find((l) => l.isGround);
+      if (existing && existing.heights.length === cols) return existing.heights;
+      const arr = new Float32Array(cols);
+      for (let i = 0; i < cols; i++) {
+        arr[i] = 11 + Math.sin(i * 0.16) * 4 + Math.random() * 5;
+      }
+      return arr;
+    };
+
+    const scanLedges = () => {
+      const next: Ledge[] = [];
+      const zones: RectBox[] = [];
+
+      // Track receipt/bill & chat containers so falling snow softens over readable text
+      document.querySelectorAll<HTMLElement>('.zine-receipt, [data-snow-readable], #genie-chat-scroll').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width > 40 && r.height > 40 && r.bottom > 0 && r.top < height) {
+          zones.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        }
+      });
+      readabilityZones = zones;
+
+      const selector = 'h1, .zine-receipt, .zine-torn-slab, [data-snow-ledge], main .rounded-2xl, main .rounded-3xl';
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
+
+      const accepted: { el: HTMLElement; rect: DOMRect }[] = [];
+      for (const el of nodes) {
+        if (el.closest('header') || el.closest('nav')) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 110 || rect.width > width * 0.92) continue;
+        if (rect.height < 36) continue;
+        if (rect.top < 78 || rect.top > height - 80) continue;
+        if (rect.right < 20 || rect.left > width - 20) continue;
+
+        // Avoid stacking duplicate ledges at nearly the same top line & horizontal span
+        const overlaps = accepted.some((a) => {
+          const sameTop = Math.abs(a.rect.top - rect.top) < 20;
+          const overlapX = Math.min(a.rect.right, rect.right) - Math.max(a.rect.left, rect.left) > 60;
+          return sameTop && overlapX;
+        });
+        if (overlaps) continue;
+
+        accepted.push({ el, rect });
+        if (accepted.length >= 10) break;
+      }
+
+      accepted.forEach((item, idx) => {
+        const cols = Math.max(6, Math.ceil(item.rect.width / COL_W) + 1);
+        next.push({
+          key: `ledge-${idx}-${Math.round(item.rect.left)}`,
+          el: item.el,
+          x: item.rect.left,
+          y: item.rect.top,
+          w: item.rect.width,
+          colW: item.rect.width / (cols - 1),
+          maxH: MAX_CARD_SNOW,
+          heights: getOrCreateHeights(item.el, cols, false),
+          isGround: false,
+        });
+      });
+
+      const gHeights = groundHeightsForWidth(width);
+      next.push({
+        key: 'ground',
+        el: null,
+        x: 0,
+        y: height,
+        w: width,
+        colW: COL_W,
+        maxH: MAX_GROUND_SNOW,
+        heights: gHeights,
+        isGround: true,
+      });
+
+      ledges = next;
     };
 
     const resize = () => {
@@ -109,60 +279,118 @@ export function WinterThemeLayer() {
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const cols = Math.ceil(width / COL_W) + 1;
-      snowHeights = new Float32Array(cols);
-      // Pre-seed a gentle winter blanket so the cleaner car has snow to clear immediately
-      for (let i = 0; i < cols; i++) {
-        snowHeights[i] = 10 + Math.sin(i * 0.16) * 4 + Math.random() * 6;
-      }
-
-      const targetCount = reduceMotion ? 45 : Math.min(130, Math.max(60, Math.floor((width * height) / 11000)));
+      scanLedges();
+      const targetCount = reduceMotion ? 45 : Math.min(135, Math.max(65, Math.floor((width * height) / 10500)));
       flakes = Array.from({ length: targetCount }, () => makeFlake(true));
     };
 
     resize();
     window.addEventListener('resize', resize);
+    const onScroll = () => scanLedges();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const scanTimer = window.setInterval(scanLedges, 1200);
 
-    // Yellow ATV snow-blower cleaner state
+    // Single yellow ATV snow-blower cleaner that patrols ALL ledges + bottom ground
     const plow = {
-      x: 80,
+      x: 110,
+      y: height - 4,
+      targetY: height - 4,
       dir: 1 as 1 | -1,
-      speed: 1.85,
+      speed: 2.0,
       wheelAngle: 0,
       augerAngle: 0,
       beaconPhase: 0,
+      activeLedge: null as HTMLElement | null, // null = ground
+      jumping: false,
+      jumpFrames: 0,
+      jumpStartX: 110,
+      jumpStartY: height - 4,
+      jumpEndX: 110,
+      jumpEndY: height - 4,
+      sweepsOnLedge: 0,
+      scale: 0.78,
     };
 
-    const drawSnowBank = () => {
-      const cols = snowHeights.length;
+    const ledgeSnowAmount = (l: Ledge): number => {
+      let sum = 0;
+      const minFloor = l.isGround ? 3 : 0.8;
+      for (let i = 0; i < l.heights.length; i++) {
+        sum += Math.max(0, l.heights[i] - minFloor);
+      }
+      return sum / l.heights.length;
+    };
+
+    const pickNextTargetLedge = (): Ledge | null => {
+      const candidates = ledges.filter((l) => {
+        if (l.el === plow.activeLedge) return false;
+        if (!l.isGround && (l.y < 85 || l.y > height - 60 || l.w < 120)) return false;
+        return ledgeSnowAmount(l) > (l.isGround ? 4.2 : 2.3);
+      });
+      if (candidates.length === 0) return ledges.find((l) => l.isGround) ?? null;
+      candidates.sort((a, b) => ledgeSnowAmount(b) - ledgeSnowAmount(a));
+      return candidates[0];
+    };
+
+    const startJumpToLedge = (target: Ledge) => {
+      plow.jumping = true;
+      plow.jumpFrames = 0;
+      plow.jumpStartX = plow.x;
+      plow.jumpStartY = plow.y;
+      plow.jumpEndX = target.isGround ? Math.max(80, Math.min(width - 80, plow.x)) : target.x + 38;
+      plow.jumpEndY = target.isGround ? height - 4 : target.y;
+      plow.dir = plow.jumpEndX >= plow.jumpStartX ? 1 : -1;
+      plow.activeLedge = target.el;
+      plow.sweepsOnLedge = 0;
+      plow.scale = target.isGround ? 0.84 : 0.56;
+    };
+
+    const spawnSplatter = (x: number, y: number, count: number, power = 1) => {
+      for (let i = 0; i < count; i++) {
+        const angle = -Math.PI * Math.random();
+        const speed = (1.5 + Math.random() * 3.8) * power;
+        spray.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed * (Math.random() < 0.5 ? 1 : -1),
+          vy: Math.sin(angle) * speed - 1.2,
+          r: 1.8 + Math.random() * 2.8,
+          life: 0,
+          maxLife: 24 + Math.random() * 22,
+        });
+      }
+    };
+
+    const drawSnowBank = (l: Ledge) => {
+      const cols = l.heights.length;
+      if (cols < 2) return;
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(0, height);
+      ctx.moveTo(l.x, l.y + 1);
       for (let i = 0; i < cols; i++) {
-        const px = i * COL_W;
-        const py = height - snowHeights[i];
+        const px = l.x + i * l.colW;
+        const py = l.y - l.heights[i];
         if (i === 0) {
           ctx.lineTo(px, py);
         } else {
-          const prevX = (i - 1) * COL_W;
-          const prevY = height - snowHeights[i - 1];
+          const prevX = l.x + (i - 1) * l.colW;
+          const prevY = l.y - l.heights[i - 1];
           const midX = (prevX + px) * 0.5;
           const midY = (prevY + py) * 0.5;
           ctx.quadraticCurveTo(prevX, prevY, midX, midY);
         }
       }
-      ctx.lineTo(width, height);
+      ctx.lineTo(l.x + l.w, l.y + 1);
       ctx.closePath();
 
-      const grad = ctx.createLinearGradient(0, height - MAX_SNOW_H, 0, height);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-      grad.addColorStop(0.55, 'rgba(232, 244, 255, 0.96)');
-      grad.addColorStop(1, 'rgba(199, 226, 248, 0.98)');
+      const grad = ctx.createLinearGradient(0, l.y - l.maxH, 0, l.y + 2);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.99)');
+      grad.addColorStop(0.65, 'rgba(232, 244, 255, 0.96)');
+      grad.addColorStop(1, 'rgba(191, 219, 247, 0.94)');
       ctx.fillStyle = grad;
       ctx.fill();
 
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = 'rgba(148, 197, 238, 0.7)';
+      ctx.lineWidth = l.isGround ? 1.6 : 1.1;
+      ctx.strokeStyle = 'rgba(148, 197, 238, 0.72)';
       ctx.stroke();
       ctx.restore();
     };
@@ -172,7 +400,6 @@ export function WinterThemeLayer() {
       ctx.translate(cx, cy);
       ctx.rotate(angle);
 
-      // Chunky off-road tire
       ctx.beginPath();
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.fillStyle = '#1f2937';
@@ -181,7 +408,6 @@ export function WinterThemeLayer() {
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Tire treads
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 2.4;
       for (let i = 0; i < 8; i++) {
@@ -192,7 +418,6 @@ export function WinterThemeLayer() {
         ctx.stroke();
       }
 
-      // Silver rim spokes
       ctx.beginPath();
       ctx.arc(0, 0, radius * 0.54, 0, Math.PI * 2);
       ctx.fillStyle = '#cbd5e1';
@@ -214,16 +439,13 @@ export function WinterThemeLayer() {
     };
 
     const drawSnowBlowerATV = (t: number) => {
-      const bounce = reduceMotion ? 0 : Math.sin(t * 0.018) * 1.1;
-      const baseY = height - 4 + bounce;
+      const bounce = reduceMotion || plow.jumping ? 0 : Math.sin(t * 0.02) * 1.0;
 
       ctx.save();
-      ctx.translate(plow.x, baseY);
-      if (plow.dir === -1) {
-        ctx.scale(-1, 1);
-      }
+      ctx.translate(plow.x, plow.y + bounce);
+      ctx.scale(plow.dir * plow.scale, plow.scale);
 
-      // Soft ground contact shadow
+      // Shadow
       ctx.fillStyle = 'rgba(20, 72, 155, 0.22)';
       ctx.beginPath();
       ctx.ellipse(2, -1, 46, 5.5, 0, 0, Math.PI * 2);
@@ -238,13 +460,13 @@ export function WinterThemeLayer() {
       ctx.fill();
       ctx.stroke();
 
-      // Seat cushion
+      // Seat
       ctx.fillStyle = '#111827';
       ctx.beginPath();
       ctx.roundRect(-24, -30, 19, 8, 3);
       ctx.fill();
 
-      // Yellow ATV chassis / body
+      // Yellow ATV body
       ctx.fillStyle = '#FDB813';
       ctx.strokeStyle = '#14489B';
       ctx.lineWidth = 1.8;
@@ -259,7 +481,7 @@ export function WinterThemeLayer() {
       ctx.fill();
       ctx.stroke();
 
-      // Yellow fender arches
+      // Fender arches
       ctx.fillStyle = '#1f2937';
       ctx.beginPath();
       ctx.arc(-22, -11, 12, Math.PI, 0);
@@ -283,7 +505,6 @@ export function WinterThemeLayer() {
       ctx.fill();
       ctx.stroke();
 
-      // Headlight beam
       const beamGrad = ctx.createLinearGradient(24, -21, 86, -18);
       beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
       beamGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
@@ -296,7 +517,7 @@ export function WinterThemeLayer() {
       ctx.closePath();
       ctx.fill();
 
-      // Yellow roll-cage support bars
+      // Yellow roll-cage bars
       ctx.strokeStyle = '#FDB813';
       ctx.lineWidth = 3;
       ctx.lineCap = 'round';
@@ -333,9 +554,8 @@ export function WinterThemeLayer() {
       ctx.fill();
       ctx.stroke();
 
-      // Flashing red beacon light on canopy roof
+      // Flashing red beacon light
       const glow = 0.55 + Math.sin(plow.beaconPhase) * 0.45;
-      ctx.save();
       ctx.fillStyle = `rgba(239, 68, 68, ${glow * 0.48})`;
       ctx.beginPath();
       ctx.arc(-16, -60, 11 + glow * 4, 0, Math.PI * 2);
@@ -348,7 +568,6 @@ export function WinterThemeLayer() {
       ctx.roundRect(-19, -63, 6, 8, 2.5);
       ctx.fill();
       ctx.stroke();
-      ctx.restore();
 
       // Curved yellow snow discharge chute
       ctx.fillStyle = '#FDB813';
@@ -363,7 +582,7 @@ export function WinterThemeLayer() {
       ctx.fill();
       ctx.stroke();
 
-      // Front yellow snow-blower scoop housing
+      // Front yellow snow-blower scoop
       ctx.fillStyle = '#FDB813';
       ctx.strokeStyle = '#14489B';
       ctx.lineWidth = 2;
@@ -376,14 +595,13 @@ export function WinterThemeLayer() {
       ctx.fill();
       ctx.stroke();
 
-      // Inner dark auger chamber
+      // Inner dark auger housing
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.roundRect(26, -18, 17, 13, 3);
       ctx.fill();
 
       // Spinning auger corkscrew blades
-      ctx.save();
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 2;
       for (let i = 0; i < 4; i++) {
@@ -395,21 +613,44 @@ export function WinterThemeLayer() {
         ctx.lineTo(bx + 1.5, by + 3);
         ctx.stroke();
       }
-      ctx.restore();
 
-      // Off-road wheels
       drawWheel(-22, -11, 10.5, plow.wheelAngle);
       drawWheel(12, -11, 10.5, plow.wheelAngle);
+      ctx.restore();
+    };
 
+    const drawSnowball = (x: number, y: number, r: number) => {
+      ctx.save();
+      const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.15, x, y, r);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.75, '#e6f3ff');
+      grad.addColorStop(1, '#bae6fd');
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(20, 72, 155, 0.35)';
+      ctx.stroke();
       ctx.restore();
     };
 
     const tick = (t: number) => {
       ctx.clearRect(0, 0, width, height);
+      const wind = Math.sin(t * 0.00055) * 0.32;
 
-      const wind = Math.sin(t * 0.00055) * 0.35;
+      // Refresh dynamic ledge coordinates every frame (cheap DOM rect read on <= 10 elements)
+      for (const l of ledges) {
+        if (l.el) {
+          const r = l.el.getBoundingClientRect();
+          l.x = r.left;
+          l.y = r.top;
+          l.w = r.width;
+          l.colW = r.width / Math.max(1, l.heights.length - 1);
+        }
+      }
 
-      // Update & draw falling snowflakes
+      // 1) Update & draw falling snowflakes
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
         if (!reduceMotion) {
@@ -418,94 +659,228 @@ export function WinterThemeLayer() {
           const dx = f.x - pointer.x;
           const dy = f.y - pointer.y;
           const distSq = dx * dx + dy * dy;
-          if (distSq < 9000 && distSq > 1) {
-            pushX = (dx / Math.sqrt(distSq)) * 1.15;
+          if (distSq < 8500 && distSq > 1) {
+            pushX = (dx / Math.sqrt(distSq)) * 1.1;
           }
-          f.x += f.vx + Math.sin(f.wobble) * 0.55 + wind + pushX;
+          f.x += f.vx + Math.sin(f.wobble) * 0.5 + wind + pushX;
           f.y += f.vy;
 
           if (f.x < -12) f.x = width + 10;
           if (f.x > width + 12) f.x = -10;
 
-          const col = Math.max(0, Math.min(snowHeights.length - 1, Math.floor(f.x / COL_W)));
-          const groundY = height - snowHeights[col];
-          if (f.y >= groundY) {
-            // Smoothly pile snow where flakes land
-            const add = f.r * 0.24;
-            snowHeights[col] = Math.min(MAX_SNOW_H, snowHeights[col] + add);
-            if (col > 0) snowHeights[col - 1] = Math.min(MAX_SNOW_H, snowHeights[col - 1] + add * 0.45);
-            if (col < snowHeights.length - 1) {
-              snowHeights[col + 1] = Math.min(MAX_SNOW_H, snowHeights[col + 1] + add * 0.45);
+          // Check collision with any ledge top edge (bill, phone, heading, card, or bottom ground)
+          let landed = false;
+          for (const l of ledges) {
+            if (f.x < l.x || f.x > l.x + l.w) continue;
+            const col = Math.max(0, Math.min(l.heights.length - 1, Math.floor((f.x - l.x) / l.colW)));
+            const topY = l.y - l.heights[col];
+            const hitBand = l.isGround ? f.y >= topY : f.y >= topY && f.y <= l.y + 8 && f.vy > 0;
+            if (hitBand) {
+              const add = l.isGround ? f.r * 0.25 : f.r * 0.16;
+              l.heights[col] = Math.min(l.maxH, l.heights[col] + add);
+              if (col > 0) l.heights[col - 1] = Math.min(l.maxH, l.heights[col - 1] + add * 0.45);
+              if (col < l.heights.length - 1) {
+                l.heights[col + 1] = Math.min(l.maxH, l.heights[col + 1] + add * 0.45);
+              }
+              flakes[i] = makeFlake(false);
+              landed = true;
+              break;
             }
+          }
+          if (landed) continue;
+          if (f.y > height + 10) {
             flakes[i] = makeFlake(false);
             continue;
           }
         }
 
+        // Keep bill/receipt & chat text crystal clear by softening overlapping flakes
+        let overReadable = false;
+        for (const z of readabilityZones) {
+          if (f.x >= z.left && f.x <= z.right && f.y >= z.top && f.y <= z.bottom) {
+            overReadable = true;
+            break;
+          }
+        }
+        const alpha = overReadable ? f.opacity * 0.26 : f.opacity;
+
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
         ctx.fill();
-        ctx.strokeStyle = `rgba(125, 185, 232, ${f.opacity * 0.45})`;
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
-      }
-
-      // Gently smooth neighboring snow columns
-      if (!reduceMotion && snowHeights.length > 2) {
-        for (let i = 1; i < snowHeights.length - 1; i++) {
-          const avg = (snowHeights[i - 1] + snowHeights[i + 1]) * 0.5;
-          if (snowHeights[i] - avg > 3) {
-            snowHeights[i] -= 0.14;
-          }
+        if (!overReadable) {
+          ctx.strokeStyle = `rgba(125, 185, 232, ${alpha * 0.42})`;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
         }
       }
 
-      drawSnowBank();
+      // 2) Smooth & draw all snow ledges (bill, phone, headline, cards, ground)
+      for (const l of ledges) {
+        if (!reduceMotion && l.heights.length > 2) {
+          for (let i = 1; i < l.heights.length - 1; i++) {
+            const avg = (l.heights[i - 1] + l.heights[i + 1]) * 0.5;
+            if (l.heights[i] - avg > 2.6) l.heights[i] -= 0.14;
+          }
+        }
+        drawSnowBank(l);
+      }
 
-      // Move yellow ATV snow-blower cleaner back and forth
-      if (!reduceMotion) {
-        plow.x += plow.dir * plow.speed;
+      // 3) Interactive mouse hover snow-collecting -> growing snowball -> throw & shatter!
+      let scoopingNow = false;
+      if (pointer.x > -500 && !reduceMotion) {
+        for (const l of ledges) {
+          if (pointer.x < l.x - 10 || pointer.x > l.x + l.w + 10) continue;
+          const nearTop = Math.abs(pointer.y - (l.y - l.maxH * 0.35)) < (l.isGround ? 36 : 24);
+          if (!nearTop) continue;
+          const col = Math.max(0, Math.min(l.heights.length - 1, Math.floor((pointer.x - l.x) / l.colW)));
+          let scooped = 0;
+          for (let d = -2; d <= 2; d++) {
+            const c = col + d;
+            if (c >= 0 && c < l.heights.length && l.heights[c] > 0.8) {
+              const take = Math.min(l.heights[c] - 0.6, 1.15);
+              if (take > 0) {
+                l.heights[c] -= take;
+                scooped += take;
+              }
+            }
+          }
+          if (scooped > 0.15) {
+            scoopingNow = true;
+            heldBall.lastSnowAt = t;
+            heldBall.r = Math.min(18, Math.max(3.5, heldBall.r + scooped * 0.34));
+          }
+        }
+
+        // Release snowball when user drags/throws it out into empty air!
+        if (!scoopingNow && heldBall.r >= 5 && t - heldBall.lastSnowAt > 90) {
+          snowballs.push({
+            x: pointer.x,
+            y: pointer.y,
+            vx: pointer.vx * 0.72,
+            vy: Math.min(6, pointer.vy * 0.55) - 1.4,
+            r: heldBall.r,
+          });
+          heldBall.r = 0;
+        }
+        if (heldBall.r > 0) {
+          drawSnowball(pointer.x, pointer.y - 4, heldBall.r);
+        }
+      }
+
+      // 4) Update & draw thrown falling snowballs (fall under gravity & shatter on impact)
+      for (let i = snowballs.length - 1; i >= 0; i--) {
+        const b = snowballs[i];
+        b.vy += 0.42;
+        b.x += b.vx;
+        b.y += b.vy;
+
+        let smashed = false;
+        // Check impact against lower ledges
+        for (const l of ledges) {
+          if (b.x < l.x || b.x > l.x + l.w) continue;
+          const hitY = l.y - 4;
+          if (b.vy > 0 && b.y + b.r >= hitY && b.y - b.r <= l.y + 12) {
+            spawnSplatter(b.x, hitY, Math.round(10 + b.r * 0.9), 1.1);
+            smashed = true;
+            break;
+          }
+        }
+        if (!smashed && b.y + b.r >= height) {
+          spawnSplatter(b.x, height - 4, Math.round(12 + b.r * 0.9), 1.15);
+          smashed = true;
+        }
+        if (smashed || b.x < -40 || b.x > width + 40) {
+          snowballs.splice(i, 1);
+          continue;
+        }
+        drawSnowball(b.x, b.y, b.r);
+      }
+
+      // 5) Single Yellow ATV Snow-Blower patrolling & cleaning EVERYWHERE
+      if (!reduceMotion && ledges.length > 0) {
         plow.wheelAngle += 0.17;
         plow.augerAngle += 0.45;
         plow.beaconPhase += 0.14;
 
-        if (plow.x > width - 64) {
-          plow.dir = -1;
-        } else if (plow.x < 64) {
-          plow.dir = 1;
-        }
+        const currentLedge = ledges.find((l) => l.el === plow.activeLedge) ?? ledges.find((l) => l.isGround)!;
 
-        // Scoop position clears snow bank directly in front of the ATV
-        const scoopX = plow.x + plow.dir * 42;
-        const scoopCol = Math.max(0, Math.min(snowHeights.length - 1, Math.floor(scoopX / COL_W)));
-        let clearedAmount = 0;
-        for (let d = -2; d <= 2; d++) {
-          const c = scoopCol + d;
-          if (c >= 0 && c < snowHeights.length && snowHeights[c] > 3) {
-            clearedAmount += snowHeights[c] - 3;
-            snowHeights[c] = 3;
+        if (plow.jumping) {
+          plow.jumpFrames += 1;
+          const p = Math.min(1, plow.jumpFrames / 34);
+          const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          plow.x = plow.jumpStartX + (plow.jumpEndX - plow.jumpStartX) * ease;
+          const arcLift = Math.sin(p * Math.PI) * 78;
+          plow.y = plow.jumpStartY + (plow.jumpEndY - plow.jumpStartY) * ease - arcLift;
+          if (p >= 1) {
+            plow.jumping = false;
+            spawnSplatter(plow.x, plow.y, 7, 0.7);
           }
-        }
+        } else {
+          plow.y = currentLedge.isGround ? height - 4 : currentLedge.y;
+          plow.scale = currentLedge.isGround ? 0.84 : 0.56;
+          plow.x += plow.dir * (currentLedge.isGround ? plow.speed : plow.speed * 0.82);
 
-        // Shoot satisfying snow spray particles up from the yellow discharge chute
-        const chuteX = plow.x + plow.dir * 29;
-        const chuteY = height - 48;
-        const burst = Math.min(6, Math.max(1, Math.ceil(clearedAmount * 0.25)));
-        for (let p = 0; p < burst; p++) {
-          spray.push({
-            x: chuteX + (Math.random() - 0.5) * 4,
-            y: chuteY,
-            vx: -plow.dir * (1.2 + Math.random() * 2.4) + (Math.random() - 0.5) * 0.8,
-            vy: -(3.6 + Math.random() * 3.1),
-            r: 1.6 + Math.random() * 2.4,
-            life: 0,
-            maxLife: 32 + Math.random() * 22,
-          });
+          const minX = currentLedge.x + (currentLedge.isGround ? 60 : 32);
+          const maxX = currentLedge.x + currentLedge.w - (currentLedge.isGround ? 60 : 32);
+          if (plow.x >= maxX) {
+            plow.x = maxX;
+            plow.dir = -1;
+            plow.sweepsOnLedge += 1;
+          } else if (plow.x <= minX) {
+            plow.x = minX;
+            plow.dir = 1;
+            plow.sweepsOnLedge += 1;
+          }
+
+          // Clear snow right in front of the yellow scoop
+          const scoopOffset = 42 * plow.scale;
+          const scoopX = plow.x + plow.dir * scoopOffset;
+          const scoopCol = Math.max(
+            0,
+            Math.min(currentLedge.heights.length - 1, Math.floor((scoopX - currentLedge.x) / currentLedge.colW)),
+          );
+          const minFloor = currentLedge.isGround ? 3 : 0.6;
+          let cleared = 0;
+          for (let d = -2; d <= 2; d++) {
+            const c = scoopCol + d;
+            if (c >= 0 && c < currentLedge.heights.length && currentLedge.heights[c] > minFloor) {
+              cleared += currentLedge.heights[c] - minFloor;
+              currentLedge.heights[c] = minFloor;
+            }
+          }
+
+          // Spray snow powder out of the curved yellow discharge chute
+          if (cleared > 0.2) {
+            const chuteX = plow.x + plow.dir * (29 * plow.scale);
+            const chuteY = plow.y - 46 * plow.scale;
+            const burst = Math.min(5, Math.max(1, Math.ceil(cleared * 0.28)));
+            for (let p = 0; p < burst; p++) {
+              spray.push({
+                x: chuteX + (Math.random() - 0.5) * 4,
+                y: chuteY,
+                vx: -plow.dir * (1.2 + Math.random() * 2.1) + (Math.random() - 0.5) * 0.7,
+                vy: -(3.2 + Math.random() * 2.6) * (currentLedge.isGround ? 1 : 0.8),
+                r: (1.5 + Math.random() * 2.1) * (currentLedge.isGround ? 1 : 0.78),
+                life: 0,
+                maxLife: 28 + Math.random() * 18,
+              });
+            }
+          }
+
+          // Switch to another snowier ledge once this one is clean or after 1 full sweep
+          if (plow.sweepsOnLedge >= 1 && (ledgeSnowAmount(currentLedge) < 2.2 || plow.sweepsOnLedge >= 2)) {
+            const nextLedge = pickNextTargetLedge();
+            if (nextLedge && nextLedge.el !== currentLedge.el) {
+              startJumpToLedge(nextLedge);
+            } else {
+              plow.sweepsOnLedge = 0;
+            }
+          }
         }
       }
 
-      // Update & draw chute snow spray plume
+      // 6) Update & draw snow spray / shattered snowball chunks
       for (let i = spray.length - 1; i >= 0; i--) {
         const sp = spray[i];
         sp.life += 1;
@@ -513,18 +888,17 @@ export function WinterThemeLayer() {
         sp.x += sp.vx;
         sp.y += sp.vy;
         const alpha = Math.max(0, 1 - sp.life / sp.maxLife);
-        if (alpha <= 0 || sp.y > height) {
+        if (alpha <= 0 || sp.y > height + 10) {
           spray.splice(i, 1);
           continue;
         }
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.92})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.94})`;
         ctx.fill();
       }
 
       drawSnowBlowerATV(t);
-
       rafId = requestAnimationFrame(tick);
     };
 
@@ -532,8 +906,11 @@ export function WinterThemeLayer() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      window.clearInterval(scanTimer);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerleave', onPointerLeave);
     };
   }, [enabled]);
 
