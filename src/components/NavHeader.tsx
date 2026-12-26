@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, LogIn, ShieldCheck, ShoppingCart, Snowflake } from 'lucide-react';
+import { ArrowUpRight, LogIn, ShieldCheck, ShoppingCart, Snowflake, Sun } from 'lucide-react';
 import { TwiggyLogo } from './TwiggyLogo';
 
 interface ProfileChip {
@@ -227,16 +227,21 @@ export function NavHeader() {
           <button
             type="button"
             onClick={toggleFrostTheme}
-            title={frostMode ? 'Switch back to Classic Zine theme' : 'Activate Frost & Feast winter snowfall theme'}
+            title={frostMode ? 'Switch to Classic Zine theme' : 'Switch to Frost & Feast winter theme'}
+            aria-label={frostMode ? 'Switch to Classic Zine theme' : 'Switch to Frost & Feast winter theme'}
             aria-pressed={frostMode}
             className={`font-zine inline-flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-[#14489B] p-1.5 text-[11px] tracking-wide transition sm:px-2.5 ${
               frostMode
-                ? 'bg-[#bae6fd] text-[#0E3575] shadow-[2px_2px_0_#14489B]'
-                : 'bg-[#FFFDF8] text-[#14489B] hover:bg-[#e0f2fe]'
+                ? 'bg-[#FEF3C7] text-[#14489B] hover:bg-[#FDB813]/40'
+                : 'bg-[#e0f2fe] text-[#0E3575] shadow-[2px_2px_0_#14489B] hover:bg-[#bae6fd]'
             }`}
           >
-            <Snowflake className={`h-3.5 w-3.5 ${frostMode ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }} />
-            <span className="hidden md:inline">{frostMode ? 'FROST & FEAST' : 'FROST MODE'}</span>
+            {frostMode ? (
+              <Sun className="h-3.5 w-3.5 text-[#b45309]" />
+            ) : (
+              <Snowflake className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden md:inline">{frostMode ? 'CLASSIC ZINE' : 'FROST & FEAST'}</span>
           </button>
           {activeGroupCode && !pathname.startsWith('/group/') && (
             <Link
