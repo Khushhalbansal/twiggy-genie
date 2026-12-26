@@ -13,7 +13,7 @@
 
 [![Live Demo](https://img.shields.io/badge/LIVE_DEMO-twiggy--genie.vercel.app-FDB813?style=for-the-badge&logo=vercel&logoColor=14489B)](https://twiggy-genie-one-eosin.vercel.app)
 [![MCP Server](https://img.shields.io/badge/MCP-Streamable_HTTP-14489B?style=for-the-badge&logo=openai&logoColor=white)](https://twiggy-genie-one-eosin.vercel.app/mcp)
-[![Tests](https://img.shields.io/badge/Vitest-15%2F15_Passing-059669?style=for-the-badge)](./tests)
+[![Tests](https://img.shields.io/badge/Vitest-19%2F19_Passing-059669?style=for-the-badge)](./tests)
 [![CI](https://img.shields.io/badge/GitHub_Actions-CI_Ready-14489B?style=for-the-badge&logo=githubactions&logoColor=white)](./.github/workflows/ci.yml)
 
 **India AI Open · Round 2 · AI Engineer (Build)**  
@@ -62,7 +62,7 @@
 | **GitHub Repository** | **[https://github.com/Khushhalbansal/twiggy-genie](https://github.com/Khushhalbansal/twiggy-genie)** |
 | **Remote MCP Endpoint** | `https://twiggy-genie-one-eosin.vercel.app/mcp` |
 | **Instant Guest Session** | Open `/` — auto-provisions an isolated guest session with zero signup friction |
-| **Full Auth (`/login`)** | Email/Password (**min 6 chars, instant signup — no email verification**) or **Google OAuth** |
+| **Full Auth (`/login`)** | Email/Password (**min 6 chars, email verification required**) or **Google OAuth** |
 
 ### Mint an Isolated Eval Bearer Token (for `/mcp` & `/api/*`)
 ```bash
@@ -96,6 +96,8 @@ Designed as an energetic, retro risograph **“Speak to Eat”** food zine with 
 - **Taped `GENIE ORDER TICKET` Receipt:** Tilted serrated receipt with diagonal masking tape, live cart editing (**`+`**, **`-`**, **per-item delete**, **`+ Add Item`** quick picker, **`Clear`**), snapshot-locked `confirmation_id`, barcode, chilies, and spring-animated slamming circular stamp (**`READY!` → `LOCKED!` → `MANIFESTED!`**).
 - **Interactive Phone Chat Mockup:** Floating cobalt smartphone running the live streaming Genie Agent with collapsible **`Verified Safe` / `Sanitized`** MCP tool traces, inline **`Confirm & Place`** button, voice input/TTS, `New Chat` reset, and `sessionStorage` tab-switch persistence.
 - **10 Custom Cartoon/Anime Foodie Avatars:** Selectable at Sign Up and `/profile`, automatically synced across the navbar and every member's **`GROUP MEMBERS`** card.
+- **Matching Noodle-Box Favicon (`src/app/icon.svg`):** Crisp cobalt & marigold takeout-box favicon matching the navbar brand mark.
+- **`FROST & FEAST` Winter Theme (Optional Toggle in Navbar):** Toggleable frosted-ice mode with 3-layer parallax falling snow (automatically dimmed over receipt & chat text for crisp readability), tilted-surface snow caps hugging `SPEAK TO EAT.`, the serrated bill teeth, the outer blue phone bezel, and the manifest box, **one patrolling yellow ATV snow-blower cleaner** that sweeps edge-to-edge in top-to-bottom order (staying visible while scrolling on mobile), and **interactive mouse-hover throwable snowballs** that shatter under gravity!
 
 <div align="center">
   <img src="public/images/avatars/avatar-1.jpg" width="64" alt="Noodle Foodie" />
@@ -114,22 +116,25 @@ Designed as an energetic, retro risograph **“Speak to Eat”** food zine with 
 
 ### 1. Code-Enforced Safety (Never Trusting the Prompt)
 - **Strict Allergen Normalization:** Maps group terms & aliases (`nuts` → `peanut` + `tree_nut`, `seafood` → `shellfish`, `cashews`/`almonds`/`kaju`/`badam` → `tree_nut`, `mungfali`/`peanut butter`/`Peanut Allergy` → `peanut`, `lactose intolerant`/`doodh` → `dairy`) and rejects unknown allergens with HTTP `400`.
-- **Chat Allergy Capture:** Saying *"I'm allergic to soy and peanut butter"* in chat automatically merges those allergens into your profile before executing any tool.
+- **Chat Allergy Capture (Negation-Safe):** Permanent allergies (*"I'm allergic to peanuts"*, *"lactose intolerant"*) are merged into your profile, while negations (*"I'm not allergic to peanuts"*) and casual requests (*"no milk in my chai today"*) are never saved permanently — one-off *"no X"* phrases apply strictly to that request.
 - **Diet Strictness:** `veg` deterministically blocks all `egg` dishes; `jain` enforces `jain_friendly = true` even if `veg_only: true` is passed.
+- **Stated Budget Enforcement:** Phrases like `"under 300"` persist onto `carts.budget_cap`, so checkout enforces `min(profile.default_budget, carts.budget_cap)`.
+- **Preference Memory (`"Want your usual?"`):** Past orders are passed into the system prompt, and Genie proactively offers *"Want your usual?"* on open-ended cravings.
 - **Prompt-Injection Defense:** All 8 poisoned merchant descriptions (`R007, R023, R041, R058, R077, R096, R111, R118`) are detected, audited, and withheld from model outputs.
 - **Two-Phase Snapshot Checkout (`place_order_atomic`):**
   - SHA-256 `cart_hash` locks items, qty, address, and total with a 10-minute single-use `confirmation_id`.
   - Postgres `FOR UPDATE` locks prevent parallel cross-restaurant races (`add_to_cart_atomic` + `CROSS_RESTAURANT_CART`).
-  - **Agent Turn Confirmation Gate:** Code refuses `place_order` if created in the same request or without an explicit user confirmation message.
-  - **High-Value (`> ₹2,000`) & Over-Budget Gates:** Enforced atomically in Postgres; `/mcp` requires a second call with `high_value_token`.
-- **Smart Search & ETA:** Correctly separates `"biryani under 30 minutes"` (ETA cap, not ₹30!), parses negated spice (`"not spicy"` → `maxSpice = 2`), filters **per-dish** ETA, and caps outlier cross-city travel distance at `12 km`.
+  - **Strict Whole-Message Agent Confirmation Gate:** Code refuses `place_order` if created in the same request or if the user's message does not match an explicit whole-message confirmation (blocking `"do not place it yet"`, `"no, not yes"`, `"ok show me the menu"`).
+  - **High-Value (`> ₹2,000`) & Over-Budget Gates:** Enforced atomically in Postgres across **both** `mcp` and `agent` channels; requires a second call with `high_value_token` (blocked from same-turn reuse on the agent channel).
+- **Group Cart MCP Protection:** `preview_order` and `place_order` refuse MCP calls when `is_group_cart === true` (`GROUP_CART_MCP_BLOCKED`).
+- **Smart Search & ETA:** Correctly separates `"biryani under 30 minutes"` (ETA cap, not ₹30!), parses negated spice (`"not spicy"` / `"no spicy"` → `maxSpice = 2`), filters **per-dish** ETA, and caps outlier cross-city travel distance at `12 km`.
 
 ### 2. Collaborative Group Ordering (`/group/[code]` & `/group/[code]/checkout`)
 - **Personal AI Genie per Member:** Every teammate gets their own Genie chat inside the group room (`get_group_menu`, `view_group_basket`, `add_to_group_basket`, `remove_from_group_basket`, **`mark_member_ready`**).
 - **Ask-Before-Adding Flow:** Genie shows safe options first, asks permission before adding, and prompts the user to mark **`READY 🟢`** when done.
 - **Mixed-Diet Equal Ordering:** Teammates can order veg or nonveg freely even when the creator is veg, while the **union allergen shield** protects everyone.
 - **Live Sync, Auto-Reset & Split Bill:** Polls every `2.5s`, merges duplicate dishes cleanly (`2× Idli Sambar`), auto-resets `READY` → `ORDERING…` on any edit/add/delete, displays live **`₹X / person · N ways`** auto-split, and persists consistent avatars across all teammates.
-- **Synchronized Checkout Page (`/group/[code]/checkout`):** Clicking **`PROCEED ORDER`** redirects **every member** simultaneously to the taped serrated checkout receipt with **`← RETURN TO GROUP`** reopening edits for everyone.
+- **Synchronized Checkout & Post-Order Cleanup (`/group/[code]/checkout`):** Clicking **`PROCEED ORDER`** redirects **every member** simultaneously to the taped serrated checkout receipt with **`← RETURN TO GROUP`** reopening edits for everyone. Host-only authorization protects `checkout_into_cart` and `mark_ordered`; once the order is placed, the group is deleted and **`← RETURN TO GROUP`** automatically disappears across headers and checkout.
 
 ### 3. Zero-Downtime Multi-Provider AI Failover
 Automatic failover chain with per-model cooldowns in [`src/lib/agent/model.ts`](./src/lib/agent/model.ts):
@@ -220,8 +225,9 @@ See **[`ARCHITECTURE.md`](./ARCHITECTURE.md)** for full design trade-offs, deter
 - **Concurrent Cart Race:** Replaced read-modify-write cart updates with `add_to_cart_atomic` (`FOR UPDATE` row lock) + `CROSS_RESTAURANT_CART` check inside `place_order_atomic`.
 - **Silent Unknown Allergens & Chat Capture:** Added group/suffix normalization + strict `400` rejection + live `/api/chat` extraction.
 - **ETA Bug (`2551 minutes` / `₹30` price):** Fixed `(?:under|below)\s*₹?\s*(\d{2,5})\b(?!\s*min)` regex and capped outlier cross-city travel distance at `12 km`.
-- **LLM Quota Resilience:** Added automatic `Gemini → Groq (openai/gpt-oss-120b → 20b)` failover after exhausting Gemini's 500/day free tier.
-- **Group UX:** Replaced Clerk with instant Supabase Auth + Google OAuth, added personal AI Genies with `mark_member_ready` + `remove_from_group_basket`, synced member avatars via `member_avatar_url`, and created `/group/[code]/checkout`.
+- **LLM Quota & Payload Resilience:** Added automatic `Gemini → Groq (openai/gpt-oss-120b → 20b)` failover across `429` / `413 TPM` / `402 credits` / `503` errors, switching cleanly even after tool calls return.
+- **Round 2 Security & Guardrail Hardening:** Whole-message `EXPLICIT_YES_REGEX`, same-turn `high_value_token` blocking, `GROUP_CART_MCP_BLOCKED` on MCP, host-only group checkout/delete, email-verified Supabase sign-up, `carts.budget_cap` persistence, negation-safe permanent allergy extraction, `no spicy` parsing, and `total_inr` → `total` eval fix.
+- **Group & Theme UX:** Replaced Clerk with Supabase Auth (email-verified sign-up + Google OAuth), added personal AI Genies with `mark_member_ready` + `remove_from_group_basket`, synced member avatars via `member_avatar_url`, created `/group/[code]/checkout`, and shipped the toggleable **`FROST & FEAST`** winter theme with tilted-surface snow physics and a single patrolling yellow ATV snow-blower cleaner.
 
 ---
 
