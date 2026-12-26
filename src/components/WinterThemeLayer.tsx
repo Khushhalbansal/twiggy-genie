@@ -287,6 +287,11 @@ export function WinterThemeLayer() {
         }
       }
 
+      // On mobile/phone view, sort strictly top-to-bottom in the visible viewport so the ATV cleans in scroll order
+      if (width < 640) {
+        accepted.sort((a, b) => a.el.getBoundingClientRect().top - b.el.getBoundingClientRect().top);
+      }
+
       accepted.forEach((item, idx) => {
         const surf = computeTopSurface(item.el, item.insetX, item.offsetY);
         const cols = Math.max(6, Math.ceil(surf.w / COL_W) + 1);
@@ -870,13 +875,26 @@ export function WinterThemeLayer() {
         drawSnowball(b.x, b.y, b.r);
       }
 
-      // 5) Single Yellow ATV Snow-Blower patrolling & cleaning EVERYWHERE
+      // 5) Single Yellow ATV Snow-Blower patrolling & cleaning EVERYWHERE (always kept visible while scrolling!)
       if (!reduceMotion && ledges.length > 0) {
         plow.wheelAngle += 0.11;
         plow.augerAngle += 0.36;
         plow.beaconPhase += 0.12;
 
-        const currentLedge = ledges.find((l) => l.el === plow.activeLedge) ?? ledges.find((l) => l.isGround)!;
+        const isVisibleLedge = (l: Ledge) =>
+          l.isGround || (l.y >= activeHeaderBottom + 8 && l.y <= height - 44);
+        const visibleLedges = ledges.filter(isVisibleLedge);
+        const matched = ledges.find((l) => l.el === plow.activeLedge);
+        const currentLedge =
+          matched && isVisibleLedge(matched)
+            ? matched
+            : visibleLedges[0] ?? ledges.find((l) => l.isGround)!;
+
+        // If the ledge scrolled off-screen (e.g. phone scrolling), immediately hop to the top-most visible ledge
+        if (!plow.jumping && currentLedge.el !== plow.activeLedge) {
+          plow.routeIndex = Math.max(0, ledges.indexOf(currentLedge));
+          startJumpToLedge(currentLedge);
+        }
 
         if (plow.jumping) {
           plow.jumpFrames += 1;
@@ -884,7 +902,10 @@ export function WinterThemeLayer() {
           const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
           plow.x = plow.jumpStartX + (plow.jumpEndX - plow.jumpStartX) * ease;
           const arcLift = Math.sin(p * Math.PI) * 76;
-          plow.y = plow.jumpStartY + (plow.jumpEndY - plow.jumpStartY) * ease - arcLift;
+          plow.y = Math.max(
+            activeHeaderBottom + 24,
+            Math.min(height - 4, plow.jumpStartY + (plow.jumpEndY - plow.jumpStartY) * ease - arcLift),
+          );
           if (p >= 1) {
             plow.jumping = false;
             plow.dir = 1;
