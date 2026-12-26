@@ -99,8 +99,8 @@ export function WinterThemeLayer() {
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const COL_W = 8;
-    const MAX_CARD_SNOW = 14;
-    const MAX_GROUND_SNOW = 38;
+    const MAX_CARD_SNOW = 18;
+    const MAX_GROUND_SNOW = 42;
 
     let ledges: Ledge[] = [];
     const ledgeCache = new Map<HTMLElement, Float32Array>();
@@ -180,11 +180,11 @@ export function WinterThemeLayer() {
         return resized;
       }
       const arr = new Float32Array(cols);
-      // Pre-seed gentle snow frosting so the page looks magical immediately
-      const base = isGround ? 11 : 4.5;
-      const amp = isGround ? 5 : 2.2;
+      // Pre-seed visible winter snow blanket right away
+      const base = isGround ? 16 : 7.5;
+      const amp = isGround ? 5 : 2.8;
       for (let i = 0; i < cols; i++) {
-        arr[i] = base + Math.sin(i * 0.25) * amp + Math.random() * (isGround ? 5 : 2.8);
+        arr[i] = base + Math.sin(i * 0.25) * amp + Math.random() * (isGround ? 6 : 3.5);
       }
       if (keyEl) ledgeCache.set(keyEl, arr);
       return arr;
@@ -196,7 +196,7 @@ export function WinterThemeLayer() {
       if (existing && existing.heights.length === cols) return existing.heights;
       const arr = new Float32Array(cols);
       for (let i = 0; i < cols; i++) {
-        arr[i] = 11 + Math.sin(i * 0.16) * 4 + Math.random() * 5;
+        arr[i] = 16 + Math.sin(i * 0.16) * 5 + Math.random() * 6;
       }
       return arr;
     };
@@ -280,7 +280,7 @@ export function WinterThemeLayer() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       scanLedges();
-      const targetCount = reduceMotion ? 45 : Math.min(135, Math.max(65, Math.floor((width * height) / 10500)));
+      const targetCount = reduceMotion ? 60 : Math.min(230, Math.max(120, Math.floor((width * height) / 6200)));
       flakes = Array.from({ length: targetCount }, () => makeFlake(true));
     };
 
@@ -290,13 +290,13 @@ export function WinterThemeLayer() {
     window.addEventListener('scroll', onScroll, { passive: true });
     const scanTimer = window.setInterval(scanLedges, 1200);
 
-    // Single yellow ATV snow-blower cleaner that patrols ALL ledges + bottom ground
+    // Single yellow ATV snow-blower cleaner with deliberate full-ledge sweeping route
     const plow = {
       x: 110,
       y: height - 4,
       targetY: height - 4,
       dir: 1 as 1 | -1,
-      speed: 2.0,
+      speed: 1.25,
       wheelAngle: 0,
       augerAngle: 0,
       beaconPhase: 0,
@@ -307,7 +307,8 @@ export function WinterThemeLayer() {
       jumpStartY: height - 4,
       jumpEndX: 110,
       jumpEndY: height - 4,
-      sweepsOnLedge: 0,
+      reachedRight: false,
+      reachedLeft: false,
       scale: 0.78,
     };
 
@@ -324,9 +325,10 @@ export function WinterThemeLayer() {
       const candidates = ledges.filter((l) => {
         if (l.el === plow.activeLedge) return false;
         if (!l.isGround && (l.y < 85 || l.y > height - 60 || l.w < 120)) return false;
-        return ledgeSnowAmount(l) > (l.isGround ? 4.2 : 2.3);
+        // Only jump to a ledge once it has a visible snow pile worth cleaning
+        return ledgeSnowAmount(l) > (l.isGround ? 8 : 5.2);
       });
-      if (candidates.length === 0) return ledges.find((l) => l.isGround) ?? null;
+      if (candidates.length === 0) return null;
       candidates.sort((a, b) => ledgeSnowAmount(b) - ledgeSnowAmount(a));
       return candidates[0];
     };
@@ -336,11 +338,13 @@ export function WinterThemeLayer() {
       plow.jumpFrames = 0;
       plow.jumpStartX = plow.x;
       plow.jumpStartY = plow.y;
-      plow.jumpEndX = target.isGround ? Math.max(80, Math.min(width - 80, plow.x)) : target.x + 38;
+      // Always land near the LEFT edge of the target ledge so it sweeps cleanly left -> right
+      plow.jumpEndX = target.isGround ? 80 : target.x + 34;
       plow.jumpEndY = target.isGround ? height - 4 : target.y;
-      plow.dir = plow.jumpEndX >= plow.jumpStartX ? 1 : -1;
+      plow.dir = 1;
       plow.activeLedge = target.el;
-      plow.sweepsOnLedge = 0;
+      plow.reachedRight = false;
+      plow.reachedLeft = true;
       plow.scale = target.isGround ? 0.84 : 0.56;
     };
 
@@ -676,11 +680,11 @@ export function WinterThemeLayer() {
             const topY = l.y - l.heights[col];
             const hitBand = l.isGround ? f.y >= topY : f.y >= topY && f.y <= l.y + 8 && f.vy > 0;
             if (hitBand) {
-              const add = l.isGround ? f.r * 0.25 : f.r * 0.16;
+              const add = l.isGround ? f.r * 0.52 : f.r * 0.42;
               l.heights[col] = Math.min(l.maxH, l.heights[col] + add);
-              if (col > 0) l.heights[col - 1] = Math.min(l.maxH, l.heights[col - 1] + add * 0.45);
+              if (col > 0) l.heights[col - 1] = Math.min(l.maxH, l.heights[col - 1] + add * 0.65);
               if (col < l.heights.length - 1) {
-                l.heights[col + 1] = Math.min(l.maxH, l.heights[col + 1] + add * 0.45);
+                l.heights[col + 1] = Math.min(l.maxH, l.heights[col + 1] + add * 0.65);
               }
               flakes[i] = makeFlake(false);
               landed = true;
@@ -799,38 +803,39 @@ export function WinterThemeLayer() {
 
       // 5) Single Yellow ATV Snow-Blower patrolling & cleaning EVERYWHERE
       if (!reduceMotion && ledges.length > 0) {
-        plow.wheelAngle += 0.17;
-        plow.augerAngle += 0.45;
-        plow.beaconPhase += 0.14;
+        plow.wheelAngle += 0.11;
+        plow.augerAngle += 0.36;
+        plow.beaconPhase += 0.12;
 
         const currentLedge = ledges.find((l) => l.el === plow.activeLedge) ?? ledges.find((l) => l.isGround)!;
 
         if (plow.jumping) {
           plow.jumpFrames += 1;
-          const p = Math.min(1, plow.jumpFrames / 34);
+          const p = Math.min(1, plow.jumpFrames / 44);
           const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
           plow.x = plow.jumpStartX + (plow.jumpEndX - plow.jumpStartX) * ease;
-          const arcLift = Math.sin(p * Math.PI) * 78;
+          const arcLift = Math.sin(p * Math.PI) * 76;
           plow.y = plow.jumpStartY + (plow.jumpEndY - plow.jumpStartY) * ease - arcLift;
           if (p >= 1) {
             plow.jumping = false;
+            plow.dir = 1;
             spawnSplatter(plow.x, plow.y, 7, 0.7);
           }
         } else {
           plow.y = currentLedge.isGround ? height - 4 : currentLedge.y;
           plow.scale = currentLedge.isGround ? 0.84 : 0.56;
-          plow.x += plow.dir * (currentLedge.isGround ? plow.speed : plow.speed * 0.82);
+          plow.x += plow.dir * (currentLedge.isGround ? plow.speed : plow.speed * 0.8);
 
           const minX = currentLedge.x + (currentLedge.isGround ? 60 : 32);
           const maxX = currentLedge.x + currentLedge.w - (currentLedge.isGround ? 60 : 32);
           if (plow.x >= maxX) {
             plow.x = maxX;
             plow.dir = -1;
-            plow.sweepsOnLedge += 1;
+            plow.reachedRight = true;
           } else if (plow.x <= minX) {
             plow.x = minX;
             plow.dir = 1;
-            plow.sweepsOnLedge += 1;
+            plow.reachedLeft = true;
           }
 
           // Clear snow right in front of the yellow scoop
@@ -868,13 +873,15 @@ export function WinterThemeLayer() {
             }
           }
 
-          // Switch to another snowier ledge once this one is clean or after 1 full sweep
-          if (plow.sweepsOnLedge >= 1 && (ledgeSnowAmount(currentLedge) < 2.2 || plow.sweepsOnLedge >= 2)) {
+          // Finish a FULL end-to-end sweep of this ledge before moving to the next snowiest ledge
+          const finishedCurrentPass = plow.reachedLeft && plow.reachedRight;
+          if (finishedCurrentPass && ledgeSnowAmount(currentLedge) < 2.2) {
             const nextLedge = pickNextTargetLedge();
             if (nextLedge && nextLedge.el !== currentLedge.el) {
               startJumpToLedge(nextLedge);
             } else {
-              plow.sweepsOnLedge = 0;
+              plow.reachedLeft = false;
+              plow.reachedRight = false;
             }
           }
         }
