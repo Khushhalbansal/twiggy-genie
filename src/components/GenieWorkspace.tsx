@@ -1114,22 +1114,22 @@ export function GenieWorkspace() {
 
           {/* Compact Non-Clipping Nano Banana Illustrated Sticker Collage Framing the Phone */}
           <div className="relative px-0 sm:px-10 xl:px-14">
-            <div className="pointer-events-none absolute -left-2 top-6 z-20 hidden sm:block">
+            <div className="pointer-events-none absolute -left-2 top-6 z-0 hidden sm:block">
               <RamenSticker className="h-24 w-24" />
             </div>
-            <div className="pointer-events-none absolute -left-3 top-36 z-20 hidden sm:block">
+            <div className="pointer-events-none absolute -left-3 top-36 z-0 hidden sm:block">
               <TacoSticker className="h-20 w-24" />
             </div>
-            <div className="pointer-events-none absolute bottom-4 -left-1 z-20 hidden sm:block">
+            <div className="pointer-events-none absolute bottom-4 -left-1 z-0 hidden sm:block">
               <BobaSticker className="h-24 w-20" />
             </div>
-            <div className="pointer-events-none absolute -right-2 top-2 z-20 hidden sm:block">
+            <div className="pointer-events-none absolute -right-2 top-2 z-0 hidden sm:block">
               <BurgerSticker className="h-24 w-24" />
             </div>
-            <div className="pointer-events-none absolute -right-2 top-32 z-20 hidden sm:block">
+            <div className="pointer-events-none absolute -right-2 top-32 z-0 hidden sm:block">
               <PizzaSticker className="h-24 w-24" />
             </div>
-            <div className="pointer-events-none absolute bottom-4 -right-2 z-20 hidden sm:block">
+            <div className="pointer-events-none absolute bottom-4 -right-2 z-0 hidden sm:block">
               <DumplingSticker className="h-22 w-24" />
             </div>
 
@@ -1139,7 +1139,7 @@ export function GenieWorkspace() {
               initial={{ opacity: 0, y: 28, rotate: 2.5 }}
               animate={{ opacity: 1, y: 0, rotate: 1.4 }}
               transition={{ type: 'spring', stiffness: 180, damping: 22, delay: 0.16 }}
-              className="relative z-10 mx-auto flex h-[470px] w-full max-w-[330px] flex-col overflow-hidden rounded-[28px] border-[4px] border-[#14489B] bg-[#FFFDF8] shadow-[6px_6px_0_rgba(20,72,155,0.28)] sm:h-[490px]"
+              className="relative z-30 mx-auto flex h-[470px] w-full max-w-[330px] flex-col overflow-hidden rounded-[28px] border-[4px] border-[#14489B] bg-[#FFFDF8] shadow-[6px_6px_0_rgba(20,72,155,0.28)] sm:h-[490px]"
             >
             {/* Phone Notch & App Header */}
             <div className="flex shrink-0 flex-col border-b-2 border-[#14489B]/15 bg-[#14489B] px-3.5 pb-2.5 pt-2 text-white">

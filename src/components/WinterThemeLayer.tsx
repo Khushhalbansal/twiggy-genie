@@ -255,10 +255,10 @@ export function WinterThemeLayer() {
 
       const accepted: { el: HTMLElement; insetX: number; offsetY: number }[] = [];
       const routeSpecs: { sel: string; insetX: number; offsetY: number }[] = [
-        { sel: 'main h1', insetX: 4, offsetY: 5 },
-        { sel: 'main .zine-receipt', insetX: 4, offsetY: 2 },
-        { sel: 'main [data-snow-ledge="phone"]', insetX: 16, offsetY: 3 },
-        { sel: 'main .zine-torn-slab', insetX: 10, offsetY: 2 },
+        { sel: 'main h1', insetX: 4, offsetY: 0 },
+        { sel: 'main .zine-receipt', insetX: 2, offsetY: -8 },
+        { sel: 'main [data-snow-ledge="phone"]', insetX: 16, offsetY: 1 },
+        { sel: 'main .zine-torn-slab', insetX: 10, offsetY: -1 },
       ];
 
       for (const spec of routeSpecs) {
