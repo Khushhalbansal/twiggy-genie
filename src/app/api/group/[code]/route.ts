@@ -150,8 +150,9 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   }
 
   if (body.action === 'mark_ordered') {
-    await db.from('group_orders').update({ status: 'ORDERED' }).eq('code', code);
-    return NextResponse.json({ ok: true, status: 'ORDERED' });
+    await db.from('group_order_items').delete().eq('group_code', code);
+    await db.from('group_orders').delete().eq('code', code);
+    return NextResponse.json({ ok: true, status: 'ORDERED', deleted: true });
   }
 
   const parsed = AddGroupItemBody.safeParse(body);

@@ -37,14 +37,29 @@ export function NavHeader() {
     const syncActiveGroup = () => {
       try {
         const urlGroup = new URLSearchParams(window.location.search).get('group');
+        const candidate =
+          urlGroup || localStorage.getItem('twiggy_active_group') || sessionStorage.getItem('twiggy_active_group');
+        if (!candidate) {
+          setActiveGroupCode(null);
+          return;
+        }
         if (urlGroup) {
           localStorage.setItem('twiggy_active_group', urlGroup);
           sessionStorage.setItem('twiggy_active_group', urlGroup);
-          setActiveGroupCode(urlGroup);
-          return;
         }
-        const saved = localStorage.getItem('twiggy_active_group') || sessionStorage.getItem('twiggy_active_group');
-        setActiveGroupCode(saved);
+        setActiveGroupCode(candidate);
+        // Verify the group still exists (auto-clear once order is placed & group deleted)
+        fetch(`/api/group/${encodeURIComponent(candidate)}`, { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (!active) return;
+            if (!d?.group || d.group.status === 'ORDERED') {
+              localStorage.removeItem('twiggy_active_group');
+              sessionStorage.removeItem('twiggy_active_group');
+              setActiveGroupCode(null);
+            }
+          })
+          .catch(() => undefined);
       } catch {
         // ignore storage errors
       }

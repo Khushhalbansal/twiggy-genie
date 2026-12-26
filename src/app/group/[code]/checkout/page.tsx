@@ -271,17 +271,19 @@ export default function GroupCheckoutPage() {
         <div className="zine-tape pointer-events-none absolute -bottom-1 -left-5 z-20 h-7 w-20 rotate-[36deg]" />
 
         <div className="zine-receipt rounded-sm px-5 py-6 font-mono text-[#14489B] sm:px-6">
-          {/* Prominent Return to Group bar */}
-          <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border-2 border-[#14489B] bg-[#FDB813]/35 px-3 py-1.5">
-            <button
-              type="button"
-              onClick={handleReturnToGroup}
-              className="font-zine inline-flex items-center gap-1 text-xs tracking-wide text-[#14489B] hover:underline"
-            >
-              ← RETURN TO GROUP {code.slice(-4)}
-            </button>
-            <span className="text-[10px] font-bold text-[#14489B]/70">{groupTitle}</span>
-          </div>
+          {/* Prominent Return to Group bar (hidden once order is placed & group deleted) */}
+          {!placedOrder && (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border-2 border-[#14489B] bg-[#FDB813]/35 px-3 py-1.5">
+              <button
+                type="button"
+                onClick={handleReturnToGroup}
+                className="font-zine inline-flex items-center gap-1 text-xs tracking-wide text-[#14489B] hover:underline"
+              >
+                ← RETURN TO GROUP {code.slice(-4)}
+              </button>
+              <span className="text-[10px] font-bold text-[#14489B]/70">{groupTitle}</span>
+            </div>
+          )}
 
           {/* Header */}
           <div className="border-b-2 border-dashed border-[#14489B]/40 pb-2 text-center">
