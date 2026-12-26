@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractHinglishHints,
+  extractStatedAllergens,
   normalizeAllergens,
   normalizeCity,
   normalizeDiet,
@@ -26,6 +27,14 @@ describe('normalize & Hinglish hints', () => {
     expect(hints.minSpice).toBe(3);
     expect(hints.avoidAllergens).toContain('peanut');
     expect(hints.dietHint).toBe('veg');
+  });
+
+  it('handles no spicy, loose eval allergens, and avoids false permanent allergies', () => {
+    expect(extractHinglishHints('give me no spicy food').maxSpice).toBe(2);
+    expect(normalizeAllergens(['dairy products', 'gluten free', 'none'])).toEqual(['dairy', 'gluten']);
+    expect(extractStatedAllergens("I'm not allergic to peanuts")).toEqual([]);
+    expect(extractStatedAllergens('No milk in my chai today')).toEqual([]);
+    expect(extractStatedAllergens('I am allergic to peanuts and dairy')).toEqual(['dairy', 'peanut']);
   });
 });
 

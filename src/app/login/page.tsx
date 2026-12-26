@@ -65,6 +65,11 @@ export default function LoginPage() {
         setError(data.error || 'Authentication failed.');
         return;
       }
+      if (data.verification_required) {
+        setError(data.message || 'Please check your email to verify your account before signing in.');
+        setMode('login');
+        return;
+      }
       window.dispatchEvent(new Event('twiggy:profile-updated'));
       router.push('/profile');
     } finally {

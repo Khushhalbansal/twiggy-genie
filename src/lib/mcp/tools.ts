@@ -92,7 +92,7 @@ export interface AgentTurnContext {
 }
 
 const EXPLICIT_YES_REGEX =
-  /\b(yes|yeah|yep|yup|confirm|place|order it|go ahead|haan|ha|kar do|kardo|theek hai|ok|okay)\b/i;
+  /^\s*(yes( please)?|yeah|yep|sure|confirm( (it|order))?|place (it|the order)|go ahead|do it|haan( (bhej|kar) do)?)\s*[.!]*\s*$/i;
 
 export function getToolSpecs(profile: ProfileRecord, channel: 'mcp' | 'agent') {
   return {
@@ -156,6 +156,7 @@ export function getToolSpecs(profile: ProfileRecord, channel: 'mcp' | 'agent') {
 export function buildAgentTools(profile: ProfileRecord, turnContext?: AgentTurnContext) {
   const specs = getToolSpecs(profile, 'agent');
   const createdInThisTurn = new Set<string>();
+  const hvTokensInThisTurn = new Set<string>();
   return {
     search_restaurants: tool({
       description: specs.search_restaurants.description,
@@ -199,14 +200,25 @@ export function buildAgentTools(profile: ProfileRecord, turnContext?: AgentTurnC
             message: 'Cannot place order in the same turn preview_order was created. Present the preview and wait for explicit user confirmation.',
           };
         }
+        if (args.high_value_token && hvTokensInThisTurn.has(args.high_value_token)) {
+          return {
+            ok: false,
+            error_code: 'SAME_TURN_HIGH_VALUE_BLOCKED',
+            message: 'Cannot confirm a >₹2,000 high-value order in the same turn the token was issued. Ask the user for explicit second confirmation.',
+          };
+        }
         if (turnContext?.lastUserMessage !== undefined && !EXPLICIT_YES_REGEX.test(turnContext.lastUserMessage)) {
           return {
             ok: false,
             error_code: 'USER_CONFIRMATION_REQUIRED',
-            message: 'Cannot place order without an explicit user confirmation message ("yes", "confirm", etc.).',
+            message: 'Cannot place order without an explicit whole-message user confirmation ("yes", "confirm", "place it", "haan").',
           };
         }
-        return specs.place_order.run(args);
+        const res = await specs.place_order.run(args);
+        if (res && typeof res === 'object' && 'high_value_token' in res && typeof res.high_value_token === 'string') {
+          hvTokensInThisTurn.add(res.high_value_token);
+        }
+        return res;
       },
     }),
     track_order: tool({

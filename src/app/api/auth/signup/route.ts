@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { getSupabaseAdmin } from '@/lib/db/client';
-import { findOrCreateAuthProfile, mintSessionForProfile } from '@/lib/auth/resolve';
 import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -22,15 +21,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid signup data.' }, { status: 400 });
   }
 
-  const db = getSupabaseAdmin();
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey) {
+    return NextResponse.json({ error: 'Supabase Auth environment variables are not configured.' }, { status: 500 });
+  }
+
+  const supabase = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const email = parsed.data.email.trim().toLowerCase();
 
-  // email_confirm: true skips email verification so users sign in instantly
-  const { data: created, error } = await db.auth.admin.createUser({
+  // Require email confirmation (prevents account squatting before a user's Google login)
+  const { data, error } = await supabase.auth.signUp({
     email,
     password: parsed.data.password,
-    email_confirm: true,
-    user_metadata: { display_name: parsed.data.display_name ?? email.split('@')[0] },
+    options: {
+      data: {
+        display_name: parsed.data.display_name ?? email.split('@')[0],
+        ...(parsed.data.avatar_url ? { avatar_url: parsed.data.avatar_url } : {}),
+      },
+    },
   });
 
   if (error) {
@@ -40,20 +49,17 @@ export async function POST(req: Request) {
     );
   }
 
-  const profile = await findOrCreateAuthProfile({
-    email: created.user.email ?? email,
-    displayName: parsed.data.display_name,
-    avatarUrl: parsed.data.avatar_url,
-  });
-  const token = await mintSessionForProfile(profile.id, 'session');
+  if (!data.user?.email_confirmed_at) {
+    return NextResponse.json({
+      ok: true,
+      verification_required: true,
+      message: 'Verification email sent! Please confirm your email address before signing in.',
+    });
+  }
 
-  const res = NextResponse.json({ ok: true, profile });
-  res.cookies.set('twiggy_token', token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 30,
+  return NextResponse.json({
+    ok: true,
+    verification_required: false,
+    message: 'Account created. Please sign in to continue.',
   });
-  return res;
 }

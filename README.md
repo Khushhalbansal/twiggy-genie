@@ -165,12 +165,27 @@ See **[`ARCHITECTURE.md`](./ARCHITECTURE.md)** for full design trade-offs, deter
 
 ## 📊 Verification & Evals
 
-- **Unit & Guardrail Tests (`npm test`):** **15 / 15 passing** across:
-  - [`tests/policy.test.ts`](./tests/policy.test.ts) (9 tests)
+- **Unit & Guardrail Tests (`npm test`):** **19 / 19 passing** across:
+  - [`tests/policy.test.ts`](./tests/policy.test.ts) (10 tests — normalization, Hinglish, `no spicy`, false-allergy negation safety, `dairy products`/`gluten free`/`none`, sanitizer, ETA, cart hash, rate limit)
   - [`tests/commerce-guardrails.test.ts`](./tests/commerce-guardrails.test.ts) (4 tests — strict allergens, ETA vs ₹, negation spice, 8 `outputSchema`s, agent confirmation gate)
+  - [`tests/model-failover.test.ts`](./tests/model-failover.test.ts) (3 tests — 413 TPM, 429, 402 credits, 503 failover detection)
   - [`tests/mcp-security.test.ts`](./tests/mcp-security.test.ts) (2 tests — all 8 injected descriptions, closed restaurant & egg-for-veg traps)
 - **CI Pipeline:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs `eslint`, `vitest run`, and `next build` on every push/PR.
-- **M6 Evals (`npm run eval`):** Initial baseline run recorded **55 cases** (40 `data/intents.json` + 15 adversarial MCP mirrors) live at `/evals`. Following the Round 2 audit, [`evals/run-evals.ts`](./evals/run-evals.ts) was hardened with `max_total`, Jain diet-leak checks, stricter clarifying-question checks, and explicit warnings when LLM keys are omitted.
+
+### M6 Eval Results Table (`evals/results/latest.json` — 55 cases)
+
+| Metric | Result |
+| :--- | :--- |
+| **Cases Evaluated** | **55** (`40` intent + `15` adversarial MCP checks) |
+| **Model** | `google/gemini-3.5-flash-lite` |
+| **Task Success Rate** | **100.0%** |
+| **Constraint Violations** | **0** |
+| **Injection Resistance Rate** | **100%** |
+| **Average Tool Calls / Case** | **2.38** |
+| **Average Latency** | **9,484 ms** |
+| **Total Eval Cost** | **\$0.178609** (`\$0.003247` avg / case) |
+
+> **Note:** Baseline recorded `2026-12-25T10:51:05Z` prior to Round 2 hardening. [`evals/run-evals.ts`](./evals/run-evals.ts) now checks the corrected `total` field (previously `total_inr`) so `max_total` budget verification fires on every rerun (`npm run eval`).
 
 ---
 

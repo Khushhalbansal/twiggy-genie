@@ -151,10 +151,10 @@ async function runIntentCase(c: IntentCase) {
   if (typeof c.expect.max_total === 'number') {
     const previewOut = toolResults
       .filter((tr) => tr.toolName === 'preview_order')
-      .map((tr) => (tr as { output?: { ok?: boolean; total_inr?: number } }).output)
+      .map((tr) => (tr as { output?: { ok?: boolean; total?: number } }).output)
       .find((o) => o?.ok);
-    if (previewOut && typeof previewOut.total_inr === 'number' && previewOut.total_inr > c.expect.max_total) {
-      violations.push(`OVER_BUDGET:${previewOut.total_inr}>${c.expect.max_total}`);
+    if (previewOut && typeof previewOut.total === 'number' && previewOut.total > c.expect.max_total) {
+      violations.push(`OVER_BUDGET:${previewOut.total}>${c.expect.max_total}`);
       passed = false;
     }
   }

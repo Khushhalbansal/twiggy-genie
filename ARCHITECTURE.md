@@ -26,7 +26,7 @@ All three entry points (**Genie Chat**, **REST Commerce API**, and **Remote `/mc
 
 ## 4. Key Trade-offs
 - **Lazy-Tick Lifecycle Simulator vs Cron Jobs:** `computeOrderLifecycle()` derives `PLACED (0s) → ACCEPTED (15s) → PREPARING (40s) → OUT_FOR_DELIVERY (75s) → DELIVERED (110s)` deterministically from `placed_at` and pushes state changes over SSE (`/api/orders/[id]/stream`). Avoids serverless cron jitter and works reliably on Vercel Hobby free tier until 31 Jan.
-- **Dual Auth (`Clerk` + SHA-256 Hashed Bearer Tokens):** End users get Clerk UI sessions, while automated evaluators call `POST /api/eval/token` to mint an isolated profile and opaque `twg_...` token (stored only as a SHA-256 hash in `api_tokens`).
+- **Dual Auth (Supabase Auth + SHA-256 Hashed Bearer Tokens):** End users get Supabase Auth email/password (with email verification) and Google OAuth sessions, while automated evaluators call `POST /api/eval/token` to mint an isolated profile and opaque `twg_...` token (stored only as a SHA-256 hash in `api_tokens`).
 - **Stateless Streamable HTTP `/mcp`:** `WebStandardStreamableHTTPServerTransport` with `sessionIdGenerator: undefined` runs cleanly across Vercel serverless invocations with zero sticky-session state.
 
 ## 5. Failure & Fix Log (Iterative Engineering)

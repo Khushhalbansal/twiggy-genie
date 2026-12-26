@@ -6,7 +6,8 @@ import { buildGenieSystemPrompt } from '@/lib/agent/prompt';
 import { streamTextWithFallback } from '@/lib/agent/model';
 import { getTimeAndWeatherSuggestion } from '@/lib/weather';
 import { checkRateLimit, getClientIp, rateLimitJsonResponse } from '@/lib/rate-limit';
-import { extractStatedAllergens } from '@/lib/policy/normalize';
+import { extractHinglishHints, extractStatedAllergens } from '@/lib/policy/normalize';
+import { getSupabaseAdmin } from '@/lib/db/client';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -40,6 +41,17 @@ export async function POST(req: Request) {
   if (statedAllergens.some((a) => !profile.allergens.includes(a))) {
     const merged = [...new Set([...profile.allergens, ...statedAllergens])];
     effectiveProfile = await updateUserProfile(profile.id, { allergens: merged });
+  }
+
+  // Persist explicit per-request budget ("under 300") onto carts.budget_cap so checkout enforces it
+  if (lastUserMessage) {
+    const { maxPrice } = extractHinglishHints(lastUserMessage);
+    if (maxPrice && maxPrice > 0) {
+      const db = getSupabaseAdmin();
+      await db
+        .from('carts')
+        .upsert({ user_id: effectiveProfile.id, budget_cap: maxPrice, updated_at: new Date().toISOString() });
+    }
   }
 
   const [pastOrdersSummary, weather] = await Promise.all([

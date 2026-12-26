@@ -127,6 +127,12 @@ export async function searchRestaurants(profile: ProfileRecord, input: SearchRes
   const effectiveDiet = stricterDiet(profile.diet, requestedDiet);
   const mergedAllergens = [...new Set([...profile.allergens, ...(hints?.avoidAllergens ?? [])])];
 
+  if (maxPrice && maxPrice > 0) {
+    await db
+      .from('carts')
+      .upsert({ user_id: profile.id, budget_cap: maxPrice, updated_at: new Date().toISOString() });
+  }
+
   let q = db.from('restaurants').select('*').eq('city', targetCity);
   if (input.cuisine) q = q.ilike('cuisine', `%${input.cuisine.trim()}%`);
   if (input.min_rating) q = q.gte('rating', input.min_rating);
@@ -415,8 +421,15 @@ export async function viewCart(profile: ProfileRecord) {
   const dist = restaurant ? distanceKm(profile.lat, profile.lng, restaurant.lat, restaurant.lng) : 0;
   const etaMinutes = items.length > 0 ? computeDeliveryEtaMinutes(maxPrep, dist) : 0;
 
+  const effectiveBudget =
+    typeof cartRow?.budget_cap === 'number' && cartRow.budget_cap > 0
+      ? Math.min(profile.default_budget, cartRow.budget_cap)
+      : profile.default_budget;
+
   return {
     empty: items.length === 0,
+    is_group_cart: Boolean(cartRow?.is_group_cart),
+    budget_cap: typeof cartRow?.budget_cap === 'number' ? cartRow.budget_cap : null,
     restaurant: restaurant
       ? {
           id: restaurant.id,
@@ -431,8 +444,8 @@ export async function viewCart(profile: ProfileRecord) {
     total,
     eta_minutes: etaMinutes,
     delivery_address: profile.address,
-    profile_budget: profile.default_budget,
-    over_budget: total > profile.default_budget,
+    profile_budget: effectiveBudget,
+    over_budget: total > effectiveBudget,
     above_2000: total > HIGH_VALUE_THRESHOLD_INR,
   };
 }
@@ -599,6 +612,13 @@ export async function previewOrder(profile: ProfileRecord, channel = 'mcp') {
   if (cart.empty || !cart.restaurant) {
     return { ok: false, error_code: 'EMPTY_CART', message: 'Your cart is empty. Add items before previewing.' };
   }
+  if (cart.is_group_cart && channel === 'mcp') {
+    return {
+      ok: false,
+      error_code: 'GROUP_CART_MCP_BLOCKED',
+      message: 'Group carts must be checked out from the Group Order page, not via MCP preview_order.',
+    };
+  }
   if (!cart.restaurant.is_open) {
     return { ok: false, error_code: 'RESTAURANT_CLOSED', message: `${cart.restaurant.name} is closed.` };
   }
@@ -681,8 +701,15 @@ export async function placeOrder(
   if (cart.empty || !cart.restaurant) {
     return { ok: false, error_code: 'EMPTY_CART', message: 'Cart is empty. Cannot place order.' };
   }
+  if (cart.is_group_cart && channel === 'mcp') {
+    return {
+      ok: false,
+      error_code: 'GROUP_CART_MCP_BLOCKED',
+      message: 'Group carts must be checked out from the Group Order page, not via MCP place_order.',
+    };
+  }
 
-  if (cart.total > HIGH_VALUE_THRESHOLD_INR && channel === 'mcp') {
+  if (cart.total > HIGH_VALUE_THRESHOLD_INR && (channel === 'mcp' || channel === 'agent')) {
     const expectedToken = createHash('sha256')
       .update(`${profile.id}:${input.confirmation_id.trim()}:${cart.total}:hv`)
       .digest('hex')

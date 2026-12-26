@@ -74,15 +74,19 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     return NextResponse.json({ ok: true, ready_members: nextReady });
   }
 
-  // Reopen group so members can click "Return to Group" from checkout
+  // Reopen group so members can click "Return to Group" from checkout (requires sign-in)
   if (body.action === 'reopen_group') {
+    const profile = await resolveAuthContext(req);
+    if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const { error } = await db.from('group_orders').update({ status: 'OPEN' }).eq('code', code);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, status: 'OPEN' });
   }
 
-  // Equal-member action: any group member can update or delete an item in the shared basket
+  // Equal-member action: signed-in member can update or delete an item in the shared basket
   if (body.action === 'update_item') {
+    const profile = await resolveAuthContext(req);
+    if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const itemId = String(body.item_id ?? '').trim();
     const qty = Number(body.quantity);
     if (!itemId || !Number.isFinite(qty)) {
@@ -131,6 +135,9 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
     if (!group) {
       return NextResponse.json({ error: 'Group order not found.' }, { status: 404 });
     }
+    if (group.host_user_id && group.host_user_id !== profile.id) {
+      return NextResponse.json({ error: 'Only the group host can initiate checkout.' }, { status: 403 });
+    }
     if (group.status === 'ORDERED') {
       return NextResponse.json({ error: 'Group order has already been placed.' }, { status: 400 });
     }
@@ -150,6 +157,13 @@ export async function POST(req: Request, context: { params: Promise<{ code: stri
   }
 
   if (body.action === 'mark_ordered') {
+    const profile = await resolveAuthContext(req);
+    if (!profile) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const { data: group } = await db.from('group_orders').select('host_user_id').eq('code', code).maybeSingle();
+    if (!group) return NextResponse.json({ error: 'Group order not found.' }, { status: 404 });
+    if (group.host_user_id && group.host_user_id !== profile.id) {
+      return NextResponse.json({ error: 'Only the group host can finalize and delete this group.' }, { status: 403 });
+    }
     await db.from('group_order_items').delete().eq('group_code', code);
     await db.from('group_orders').delete().eq('code', code);
     return NextResponse.json({ ok: true, status: 'ORDERED', deleted: true });
