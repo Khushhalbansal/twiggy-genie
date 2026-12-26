@@ -205,37 +205,50 @@ export function WinterThemeLayer() {
       const next: Ledge[] = [];
       const zones: RectBox[] = [];
 
-      // Track receipt/bill & chat containers so falling snow softens over readable text
-      document.querySelectorAll<HTMLElement>('.zine-receipt, [data-snow-readable], #genie-chat-scroll').forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width > 40 && r.height > 40 && r.bottom > 0 && r.top < height) {
-          zones.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
-        }
-      });
+      // Track receipt/bill & phone chat containers so falling snow softens over readable text
+      document
+        .querySelectorAll<HTMLElement>('.zine-receipt, [data-snow-ledge="phone"], [data-snow-readable], #genie-chat-scroll')
+        .forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width > 40 && r.height > 40 && r.bottom > 0 && r.top < height) {
+            zones.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+          }
+        });
       readabilityZones = zones;
 
-      const selector = 'h1, .zine-receipt, .zine-torn-slab, [data-snow-ledge], main .rounded-2xl, main .rounded-3xl';
-      const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
+      // Exact top-to-bottom route on main page:
+      // 1) SPEAK TO EAT (h1) -> 2) Bill (.zine-receipt) -> 3) Phone (outer blue bezel) -> 4) Manifest box -> 5) Ground
+      const routeSelectors: string[] = [
+        'main h1',
+        'main .zine-receipt',
+        'main [data-snow-ledge="phone"]',
+        'main .zine-torn-slab',
+      ];
 
       const accepted: { el: HTMLElement; rect: DOMRect }[] = [];
-      for (const el of nodes) {
-        if (el.closest('header') || el.closest('nav')) continue;
+      for (const sel of routeSelectors) {
+        const el = document.querySelector<HTMLElement>(sel);
+        if (!el || el.closest('header') || el.closest('nav')) continue;
         const rect = el.getBoundingClientRect();
-        if (rect.width < 110 || rect.width > width * 0.92) continue;
-        if (rect.height < 36) continue;
-        if (rect.top < 78 || rect.top > height - 80) continue;
-        if (rect.right < 20 || rect.left > width - 20) continue;
-
-        // Avoid stacking duplicate ledges at nearly the same top line & horizontal span
-        const overlaps = accepted.some((a) => {
-          const sameTop = Math.abs(a.rect.top - rect.top) < 20;
-          const overlapX = Math.min(a.rect.right, rect.right) - Math.max(a.rect.left, rect.left) > 60;
-          return sameTop && overlapX;
-        });
-        if (overlaps) continue;
-
+        if (rect.width < 90 || rect.height < 28) continue;
+        if (rect.top < 72 || rect.top > height - 70) continue;
         accepted.push({ el, rect });
-        if (accepted.length >= 10) break;
+      }
+
+      // Fallback on secondary pages (/orders, /group, /profile, etc.) where homepage elements aren't mounted
+      if (accepted.length === 0) {
+        const fallbackNodes = Array.from(document.querySelectorAll<HTMLElement>('main h1, main .zine-receipt, main .rounded-2xl, main .rounded-3xl'));
+        for (const el of fallbackNodes) {
+          if (el.closest('header') || el.closest('nav') || el.closest('[data-snow-ledge="phone"]')) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.width < 110 || rect.width > width * 0.92 || rect.height < 36) continue;
+          if (rect.top < 78 || rect.top > height - 80) continue;
+          const overlaps = accepted.some(
+            (a) => Math.abs(a.rect.top - rect.top) < 20 && Math.min(a.rect.right, rect.right) - Math.max(a.rect.left, rect.left) > 60,
+          );
+          if (!overlaps) accepted.push({ el, rect });
+          if (accepted.length >= 6) break;
+        }
       }
 
       accepted.forEach((item, idx) => {
@@ -290,7 +303,8 @@ export function WinterThemeLayer() {
     window.addEventListener('scroll', onScroll, { passive: true });
     const scanTimer = window.setInterval(scanLedges, 1200);
 
-    // Single yellow ATV snow-blower cleaner with deliberate full-ledge sweeping route
+    // Single yellow ATV snow-blower cleaner with fixed route:
+    // 1) SPEAK TO EAT -> 2) Bill -> 3) Phone -> 4) Manifest box -> 5) Ground -> loop
     const plow = {
       x: 110,
       y: height - 4,
@@ -300,6 +314,7 @@ export function WinterThemeLayer() {
       wheelAngle: 0,
       augerAngle: 0,
       beaconPhase: 0,
+      routeIndex: 0,
       activeLedge: null as HTMLElement | null, // null = ground
       jumping: false,
       jumpFrames: 0,
@@ -312,25 +327,23 @@ export function WinterThemeLayer() {
       scale: 0.78,
     };
 
-    const ledgeSnowAmount = (l: Ledge): number => {
-      let sum = 0;
-      const minFloor = l.isGround ? 3 : 0.8;
-      for (let i = 0; i < l.heights.length; i++) {
-        sum += Math.max(0, l.heights[i] - minFloor);
-      }
-      return sum / l.heights.length;
-    };
+    // Start the single ATV cleanly at stop #1 (SPEAK TO EAT) if present
+    if (ledges.length > 0) {
+      const first = ledges[0];
+      plow.routeIndex = 0;
+      plow.activeLedge = first.el;
+      plow.x = first.isGround ? 40 : first.x + 12;
+      plow.y = first.isGround ? height - 4 : first.y;
+      plow.dir = 1;
+      plow.reachedLeft = true;
+      plow.reachedRight = false;
+      plow.scale = first.isGround ? 0.84 : 0.56;
+    }
 
     const pickNextTargetLedge = (): Ledge | null => {
-      const candidates = ledges.filter((l) => {
-        if (l.el === plow.activeLedge) return false;
-        if (!l.isGround && (l.y < 85 || l.y > height - 60 || l.w < 120)) return false;
-        // Only jump to a ledge once it has a visible snow pile worth cleaning
-        return ledgeSnowAmount(l) > (l.isGround ? 8 : 5.2);
-      });
-      if (candidates.length === 0) return null;
-      candidates.sort((a, b) => ledgeSnowAmount(b) - ledgeSnowAmount(a));
-      return candidates[0];
+      if (ledges.length === 0) return null;
+      plow.routeIndex = (plow.routeIndex + 1) % ledges.length;
+      return ledges[plow.routeIndex] ?? ledges[0];
     };
 
     const startJumpToLedge = (target: Ledge) => {
@@ -338,8 +351,8 @@ export function WinterThemeLayer() {
       plow.jumpFrames = 0;
       plow.jumpStartX = plow.x;
       plow.jumpStartY = plow.y;
-      // Always land near the LEFT edge of the target ledge so it sweeps cleanly left -> right
-      plow.jumpEndX = target.isGround ? 80 : target.x + 34;
+      // Always land at the exact LEFT edge facing right so it sweeps edge-to-edge
+      plow.jumpEndX = target.isGround ? 40 : target.x + 12;
       plow.jumpEndY = target.isGround ? height - 4 : target.y;
       plow.dir = 1;
       plow.activeLedge = target.el;
@@ -826,8 +839,8 @@ export function WinterThemeLayer() {
           plow.scale = currentLedge.isGround ? 0.84 : 0.56;
           plow.x += plow.dir * (currentLedge.isGround ? plow.speed : plow.speed * 0.8);
 
-          const minX = currentLedge.x + (currentLedge.isGround ? 60 : 32);
-          const maxX = currentLedge.x + currentLedge.w - (currentLedge.isGround ? 60 : 32);
+          const minX = currentLedge.x + (currentLedge.isGround ? 36 : 12);
+          const maxX = currentLedge.x + currentLedge.w - (currentLedge.isGround ? 36 : 12);
           if (plow.x >= maxX) {
             plow.x = maxX;
             plow.dir = -1;
@@ -838,20 +851,37 @@ export function WinterThemeLayer() {
             plow.reachedLeft = true;
           }
 
-          // Clear snow right in front of the yellow scoop
-          const scoopOffset = 42 * plow.scale;
+          // Clear snow right in front of the yellow scoop (edge-to-edge guaranteed)
+          const scoopOffset = 40 * plow.scale;
           const scoopX = plow.x + plow.dir * scoopOffset;
           const scoopCol = Math.max(
             0,
             Math.min(currentLedge.heights.length - 1, Math.floor((scoopX - currentLedge.x) / currentLedge.colW)),
           );
-          const minFloor = currentLedge.isGround ? 3 : 0.6;
+          const minFloor = currentLedge.isGround ? 2.5 : 0.4;
           let cleared = 0;
-          for (let d = -2; d <= 2; d++) {
+          for (let d = -3; d <= 3; d++) {
             const c = scoopCol + d;
             if (c >= 0 && c < currentLedge.heights.length && currentLedge.heights[c] > minFloor) {
               cleared += currentLedge.heights[c] - minFloor;
               currentLedge.heights[c] = minFloor;
+            }
+          }
+          // Explicitly shave left & right outer edge columns when ATV reaches either end
+          if (plow.x <= minX + 6) {
+            for (let c = 0; c < Math.min(6, currentLedge.heights.length); c++) {
+              if (currentLedge.heights[c] > minFloor) {
+                cleared += currentLedge.heights[c] - minFloor;
+                currentLedge.heights[c] = minFloor;
+              }
+            }
+          }
+          if (plow.x >= maxX - 6) {
+            for (let c = Math.max(0, currentLedge.heights.length - 6); c < currentLedge.heights.length; c++) {
+              if (currentLedge.heights[c] > minFloor) {
+                cleared += currentLedge.heights[c] - minFloor;
+                currentLedge.heights[c] = minFloor;
+              }
             }
           }
 
@@ -873,9 +903,9 @@ export function WinterThemeLayer() {
             }
           }
 
-          // Finish a FULL end-to-end sweep of this ledge before moving to the next snowiest ledge
-          const finishedCurrentPass = plow.reachedLeft && plow.reachedRight;
-          if (finishedCurrentPass && ledgeSnowAmount(currentLedge) < 2.2) {
+          // After finishing the FULL edge-to-edge sweep, advance to the next stop in order:
+          // SPEAK TO EAT -> Bill -> Phone -> Manifest box -> Ground
+          if (plow.reachedLeft && plow.reachedRight) {
             const nextLedge = pickNextTargetLedge();
             if (nextLedge && nextLedge.el !== currentLedge.el) {
               startJumpToLedge(nextLedge);

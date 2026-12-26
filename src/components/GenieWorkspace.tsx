@@ -1135,6 +1135,7 @@ export function GenieWorkspace() {
 
             {/* Interactive Phone Frame */}
             <motion.section
+              data-snow-ledge="phone"
               initial={{ opacity: 0, y: 28, rotate: 2.5 }}
               animate={{ opacity: 1, y: 0, rotate: 1.4 }}
               transition={{ type: 'spring', stiffness: 180, damping: 22, delay: 0.16 }}
