@@ -236,6 +236,26 @@ See **[`ARCHITECTURE.md`](./ARCHITECTURE.md)** for full design trade-offs, deter
 
 ---
 
+## ✅ Feature Status & AI Usage Log
+
+### Feature Status
+| Area | Status | Notes |
+|---|---|---|
+| M1 Auth & Profile | ✅ Built | Supabase Auth (email-verified sign-up + Google OAuth), instant guest session, 10 avatars, city/diet/allergen/budget profile |
+| M2 Commerce API | ✅ Built | 120 restaurants, 3,000 dishes, Haversine ETA (12 km cap), Hinglish + `no spicy` parsing, `carts.budget_cap` |
+| M3 Remote MCP Server (`/mcp`) | ✅ Built | Stateless Streamable HTTP, 8 exact tools with Zod `inputSchema` + `outputSchema` + `structuredContent` |
+| M4 Genie Agent | ✅ Built | Streaming chat, tool traces, whole-message `EXPLICIT_YES_REGEX`, clarifying questions, multi-turn cart edits |
+| M5 Guardrails | ✅ Built | Diet/allergen blocking, negation-safe allergies, prompt-injection sanitizer, `cart_hash`, `> ₹2,000` token gate, `GROUP_CART_MCP_BLOCKED` |
+| M6 Evals & CI | ✅ Built | 55-case eval suite (`evals/results/latest.json` + table above), 19/19 Vitest tests, GitHub Actions CI (`0` lint errors) |
+| Bonus | ✅ Built | Voice input/TTS, Hinglish, collaborative Group Orders + personal Genie, time/weather picks, `FROST & FEAST` default winter theme |
+
+### AI Usage Log
+- **AI Coding Assistant:** Used for scaffolding Next.js routes, Supabase SQL migrations/RPCs, Framer Motion UI components, `WinterThemeLayer.tsx` Canvas physics, Vitest guardrail tests, and iterative Round 2 security review fixes. All generated code was verified with `tsc --noEmit`, `eslint`, `vitest run`, `next build`, and live production checks.
+- **Image Generation:** Custom risograph food stickers (`public/images/stickers/*.jpg`) and avatar portraits (`public/images/avatars/*.jpg`) generated for the zine theme.
+- **Runtime LLMs:** `google/gemini-3.5-flash-lite` (primary) → `google/gemini-3.5-flash` → `groq/openai/gpt-oss-120b` → `groq/openai/gpt-oss-20b` failover via Vercel AI SDK v7.
+
+---
+
 <div align="center">
   Built with Next.js 16 · Supabase · Vercel AI SDK v7 · Model Context Protocol SDK · Framer Motion · Nano Banana
 </div>

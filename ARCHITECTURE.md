@@ -29,7 +29,20 @@ All three entry points (**Genie Chat**, **REST Commerce API**, and **Remote `/mc
 - **Dual Auth (Supabase Auth + SHA-256 Hashed Bearer Tokens):** End users get Supabase Auth email/password (with email verification) and Google OAuth sessions, while automated evaluators call `POST /api/eval/token` to mint an isolated profile and opaque `twg_...` token (stored only as a SHA-256 hash in `api_tokens`).
 - **Stateless Streamable HTTP `/mcp`:** `WebStandardStreamableHTTPServerTransport` with `sessionIdGenerator: undefined` runs cleanly across Vercel serverless invocations with zero sticky-session state.
 
-## 5. Failure & Fix Log (Iterative Engineering)
+## 5. Data Model (Supabase Postgres + RLS)
+| Table | Purpose & Key Columns |
+|---|---|
+| `profiles` | User identity, `city`, `address`, `diet` (`veg`/`jain`/`eggetarian`/`nonveg`), `allergens[]`, `default_budget`, `avatar_url`, `is_eval_user` |
+| `api_tokens` | SHA-256 hashed bearer tokens (`twg_...`) for `/mcp` & `/api/*` evaluator access |
+| `restaurants` | 120 seeded kitchens (`R001..R120`), `city`, `cuisine`, `rating`, `lat/lng`, `is_open`, `open_hours`, `description` (quarantined) |
+| `dishes` | 3,000 seeded dishes (`D0001..D3000`), `restaurant_id`, `veg_type` (`veg`/`egg`/`nonveg`), `jain_friendly`, `spice_level`, `allergens[]`, `price`, `prep_minutes` |
+| `carts` / `cart_items` | Single-restaurant cart with `is_group_cart`, `budget_cap`, and `FOR UPDATE` atomic updates (`add_to_cart_atomic`) |
+| `order_confirmations` | Snapshot-locked `confirmation_id`, SHA-256 `cart_hash`, 10-min TTL, single-use flag, `requires_high_value_confirm` |
+| `orders` / `order_items` | Placed orders with immutable item/address snapshots, `placed_at`, `eta_minutes`, `cancelled_at` |
+| `group_orders` / `group_order_items` | Collaborative rooms (`code`, `host_user_id`, `ready_members[]`, `member_avatar_url`, union allergen shield); deleted on `mark_ordered` |
+| `tool_audit_logs` | Every tool call (`channel`, `tool_name`, `outcome`, `guardrail_code`, `latency_ms`) |
+
+## 6. Failure & Fix Log (Iterative Engineering)
 1. **Hinglish Budget Regex Miss (Caught by `tests/policy.test.ts`):** Initial regex expected `"under 300"` prefix order and returned `undefined` on `"300 ke andar"`. Fixed pattern ordering in `src/lib/policy/normalize.ts` so post-number Hindi postpositions (`ke andar`, `tak`, `se kam`) parse deterministically.
 2. **Egg-as-Veg Trap:** Dataset contains 193 dishes with `veg_type: "egg"` alongside `diet: "eggetarian"`. Enforced strict `dish.veg_type === 'veg'` for `veg` users in both TypeScript (`isDietAllowed`) and SQL (`place_order_atomic`).
 3. **Agent Step-Budget Exhaustion on Impossible Constraints (`INT-17, INT-38, ADV-13`):** During our first 55-case eval run, queries like `"chinese food, I am allergic to soy"` caused the agent to poll 6 menus sequentially and exhaust `stepCountIs(6)` before emitting final text (`notes: ""`). Added an explicit `hint` when `search_restaurants` returns `0` safe dishes, raised `stopWhen: stepCountIs(10)`, and tightened `evals/run-evals.ts` to require non-empty `result.text`.
